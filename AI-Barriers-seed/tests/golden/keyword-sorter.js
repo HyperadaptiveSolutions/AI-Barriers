@@ -1,0 +1,3 @@
+// Baseline: the prototype's keyword fallback. The live sorter replaces this module.
+const KW = { governance: /approv|review|policy|security|legal|complian|risk|permission|sign.?off/i, connectivity: /system|data|integrat|connect|erp|crm|access|silo|dashboard|tool deploy/i, coordination: /each team|own way|pilot|share|duplicat|different|every function|separate|siloed/i, literacy: /train|licen|adopt|usage|use it|login|skill|learn|lunch/i, process: /process|workflow|old way|redesign|time saved|efficien|count|hours/i };
+module.exports = async (conversation, answer) => Object.keys(KW).filter(k => KW[k].test(answer));

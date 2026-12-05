@@ -1,0 +1,1 @@
+{ "name": "ai-barriers", "private": true, "scripts": { "test:acceptance": "node --test tests/acceptance/roi.acceptance.test.js", "test:golden": "node --test tests/golden/golden.test.js" }, "devDependencies": { "playwright": "^1.48.0" } }
