@@ -32,6 +32,15 @@ Read this at the start of every session. Update it before you finish.
 - The prototype still uses `window.claude` (absent on the live site, so it falls back) and keyword `classify` for typed answers. Phase 2 replaces the keyword path (R3).
 - Copy to review before launch (Melissa's words, unchanged): the about box says "In this prototype, what you type is read by Claude".
 
+## December 5, 2026: phase 3 invite gate (branch claude/project-thread-1itj41 from 1aa7428; built locally, NOT deployed)
+- Phase 2 for merge is acb18ac. Phase 3 commits sit on top of it on the same branch.
+- Built: invite core (`src/server/invites/`), Supabase schema (`supabase/migrations/20261205000001_invite_gate.sql`, not applied yet), routes /api/invite/{start,redeem,consent}, /api/waitlist, /api/admin/invites, /api/admin/people/[id], signed run cookie (`src/server/session.ts`), gate on the screen (patches 3 to 6 in `scripts/extract-prototype.mjs`).
+- Local, in-memory store (INVITE_STORE=memory): rules 50/50, acceptance 24/24 (H1 to H8 included). Not yet run against Supabase or the preview.
+- The preview build fails until Vercel has SUPABASE_URL, SUPABASE_SECRET_KEY, SESSION_SECRET, ADMIN_SECRET. CI also needs GitHub secret ADMIN_SECRET.
+- terrain-read's code alphabet still contains "0" despite its comment; this repo drops it (R5).
+- TODO: copy on the waitlist, invite panel, name question, share card. The prototype's "Prototype: nothing is sent or stored yet" lines are still on screen (Melissa's copy; phase 4).
+- Deferred: rate limit on /api/invite/start (code space 28^6), switching Vercel production protection to Standard.
+
 ## December 5, 2026: phase 2 answer sorter (branch claude/project-thread-1itj41; golden green on the preview, awaiting Melissa's review)
 - `POST /api/sort` (`src/app/api/sort/route.ts`) -> `src/server/sorter/core.mjs` (prompt, validation, one retry, fallback) -> `src/server/sorter/model.ts` (Anthropic SDK, structured output). Model `claude-opus-5-5` at `low` effort by default; `SORTER_MODEL` / `SORTER_EFFORT` flip it without a deploy.
 - Barrier copy for the prompt is read out of v13 into `src/server/sorter/content.generated.mjs` by `extract-prototype.mjs`, so screen and prompt cannot disagree. No golden row is in the prompt (rule test checks).
