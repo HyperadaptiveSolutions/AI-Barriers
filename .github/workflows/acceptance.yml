@@ -66,6 +66,7 @@ jobs:
         env:
           ROI_URL: ${{ steps.target.outputs.url }}/?x-vercel-protection-bypass=${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}&x-vercel-set-bypass-cookie=true
       - name: Golden set (G1 to G5) through the deploy's /api/sort
+        if: always()
         run: |
           if [ ! -f src/app/api/sort/route.ts ]; then echo "This commit has no sorter yet (before phase 2); skipping golden."; exit 0; fi
           bash .github/scripts/run.sh golden npm run test:golden

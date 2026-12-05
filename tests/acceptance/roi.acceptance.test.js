@@ -27,7 +27,9 @@ async function walk({ level = 1, mode = 'chip', width = 1280, have = ['no', 'no'
   });
   await p.goto(pageUrl); await p.waitForTimeout(500);
   const vis = async s => (await p.locator(s).count()) > 0 && await p.locator(s).first().isVisible();
-  const screens = []; let tagged = 0, picks = 0, typed = 0, sx = 0, reached = false;
+  const screens = []; let tagged = 0, picks = 0, typed = 0, sx = 0, reached = false, idle = 0;
+  // Phase 2: the sorter is a network call, so a screen can show no controls while it waits.
+  // Waiting does not count as a step; give up only after 30 s with nothing to press.
   for (let i = 0; i < 90; i++) {
     await p.waitForTimeout(250);
     const snap = await p.evaluate(() => ({ text: document.querySelector('main').innerText, days: +document.querySelector('#days').innerText,
@@ -49,7 +51,9 @@ async function walk({ level = 1, mode = 'chip', width = 1280, have = ['no', 'no'
       else await p.locator('#controls.card > .btn').first().click(); }
     else if (await vis('#controls .btn.primary')) await p.click('#controls .btn.primary');
     else if (await vis('#controls .btn')) await p.locator('#controls .btn').last().click();
+    else if (++idle <= 120) { i--; screens.pop(); continue; }
     else break;
+    idle = 0;
   }
   const G = await p.evaluate(() => JSON.parse(JSON.stringify(window.__roi.G())));
   const spoken = voice ? await p.evaluate(() => window.__spoken) : [];
