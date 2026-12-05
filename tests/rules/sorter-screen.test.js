@@ -22,7 +22,9 @@ async function typeFirstAnswer(reply, answer = 'Security reviews every request a
   const p = await browser.newPage(); const sent = [];
   await p.route('**/api/sort', async r => { sent.push(JSON.parse(r.request().postData())); const body = typeof reply === 'function' ? reply(sent.length) : reply;
     if (body.__status) await r.fulfill({ status: body.__status, body: 'error' }); else await r.fulfill({ contentType: 'application/json', body: JSON.stringify(body) }); });
-  await p.goto(base + (process.env.BYPASS ? '/?x-vercel-protection-bypass=' + process.env.BYPASS + '&x-vercel-set-bypass-cookie=true' : '/'));
+  // Phase 3: the screen opens through the invite gate. These tests are about the sorter, so the gate says yes.
+  await p.route('**/api/invite/start', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, inviter: null }) }));
+  await p.goto(base + (process.env.BYPASS ? '/?invite=ACDEFG&x-vercel-protection-bypass=' + process.env.BYPASS + '&x-vercel-set-bypass-cookie=true' : '/?invite=ACDEFG'));
   for (let i = 0; i < 30 && !(await p.locator('#field').isVisible().catch(() => false)); i++) {
     if (await p.locator('.pk').first().isVisible().catch(() => false)) await p.locator('.pk').first().click();
     else await p.locator('#controls .btn.primary, #controls .btn').first().click();

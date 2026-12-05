@@ -142,6 +142,57 @@ async function classify(t, said) {
 }
 `;
 
+
+// ---------- Phase 3: the invite gate on the screen (R5) ----------
+// Copy rule (R4): the prototype has no copy for the waitlist, the invite panel,
+// the name question or the share card. Those lines show a visible "TODO: copy".
+// Fixed by the tests and CLAUDE.md: "<first name> invited you", "Invite two people", "Share this".
+const GATE_JS = `
+/* ---------- Phase 3: invite gate ---------- */
+let INVITER = null, INVITES = null, REDEEMED = false;
+async function postJSON(url, body) {
+  try { const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); return await r.json(); } catch (e) { return { ok: false, reason: "network" }; }
+}
+async function gate() {
+  let code = "";
+  try { code = new URLSearchParams(location.search).get("invite") || ""; } catch (e) {}
+  if (code) {
+    const r = await postJSON("/api/invite/start", { code });
+    if (r && r.ok === true) { INVITER = typeof r.inviter === "string" && r.inviter ? r.inviter : null; return opening(); }
+  }
+  return waitlist();
+}
+async function waitlist() {
+  RUN++; S = fresh(); G = freshG(); layout(false); $("restart").hidden = true; $("line").hidden = true; $("stage").hidden = false; put(); setWeb();
+  caption("", "TODO: copy (waitlist headline). This simulation is by invite only.", [], "TODO: copy (waitlist text: join the list and we'll send you an invite).", true);
+  for (;;) {
+    const f = await form([{ k: "email", label: "Work email", email: true, ac: "email" }], "TODO: copy (join button)");
+    const r = await postJSON("/api/waitlist", { email: f.email });
+    if (r && r.ok === true) { $("controls").replaceChildren(); caption("", "TODO: copy (waitlist thank-you)", [], ""); return; }
+  }
+}
+async function redeemOnce() {
+  if (REDEEMED) return; REDEEMED = true;
+  const r = await postJSON("/api/invite/redeem", { firstName: (G.person && G.person.first) || "", email: (G.person && G.person.email) || "" });
+  INVITES = r && r.ok === true && Array.isArray(r.codes) ? r.codes : null;
+}
+function invitePanel() {
+  if (!INVITES) return null;
+  const base = location.origin + "/?invite=", note = el("p", { class: "fine", "aria-live": "polite" });
+  const ask = (show) => postJSON("/api/invite/consent", { show }).then(r => { note.textContent = r && r.ok ? (show ? "TODO: copy (name will show)" : "TODO: copy (name will not show)") : ""; });
+  return el("div", { class: "lead" }, el("h3", { text: "Invite two people" }),
+    el("p", { text: "TODO: copy (invite panel text: each link works once, for 14 days)." }),
+    ...INVITES.map(c => el("p", {}, el("span", { class: "invlink", text: base + c }))),
+    el("p", { text: "TODO: copy (may we show your first name to the people you invite?)" }),
+    el("div", { class: "acts" }, el("button", { class: "btn", type: "button", text: "Yes (TODO: copy)", onclick: () => ask(true) }), el("button", { class: "btn", type: "button", text: "No (TODO: copy)", onclick: () => ask(false) })),
+    note);
+}
+function sharePanel() {
+  // Carries none of their answers and not their name (R6, H5).
+  return el("div", { class: "say2" }, el("h3", { text: "Share this" }), el("p", { text: "TODO: copy (share card)" }));
+}
+`;
+
 function once(text, find, what) {
   const at = text.indexOf(find);
   if (at < 0) throw new Error(`patch '${what}': v13 text not found`);
@@ -159,6 +210,21 @@ function patch(text) {
   const end = text.indexOf("};\n", k);
   text = text.slice(0, k) + "/* Phase 2: the keyword table (KW) is removed. R3: never fall back to keyword matching. */" + text.slice(end + 2);
   if (/\bKW\b/.test(text.replace("(KW)", ""))) throw new Error("patch: KW still referenced");
+  // Phase 3 patches.
+  // 3. Boot through the gate instead of straight into the opening.
+  once(text, "\nopening();\n})();", "boot");
+  text = text.replace("\nopening();\n})();", "\n" + GATE_JS + "\ngate();\n})();");
+  // 4. "<first name> invited you" over the opening line, only when the inviter said yes.
+  const op = 'caption("", "You bought the licenses and the pilots look good. So where\'s the return?", [],';
+  once(text, op, "opening caption");
+  text = text.replace(op, 'caption(INVITER ? INVITER + " invited you" : "", "You bought the licenses and the pilots look good. So where\'s the return?", [],');
+  // 5. Reaching the map spends the code first, so the map can show the two new invites.
+  once(text, "function showMap() {", "showMap");
+  text = text.replace("function showMap() {", "async function showMap() { await redeemOnce(); return showMap0(); }\nfunction showMap0() {");
+  // 6. The invite panel and the share card, just above the map's buttons.
+  const acts = '    el("div", { class: "acts" },\n      DL ? el("button"';
+  once(text, acts, "map actions");
+  text = text.replace(acts, '    invitePanel(), sharePanel(),\n' + acts);
   return text;
 }
 

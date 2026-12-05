@@ -522,7 +522,7 @@ async function nothingHeld() {
 function opening() {
   RUN++; S = fresh(); G = freshG(); DAYS = 90; $("days").textContent = "90"; PL = null; setVoice(true); layout(false); $("restart").hidden = true; $("line").hidden = true; $("stage").hidden = false;
   put(); $("controls").replaceChildren(); $("controls").className = "controls"; setWeb(); $("about").hidden = false;
-  caption("", "You bought the licenses and the pilots look good. So where's the return?", [],
+  caption(INVITER ? INVITER + " invited you" : "", "You bought the licenses and the pilots look good. So where's the return?", [],
     "Take six minutes. You'll see where AI stalls in a company like yours and what clears it. You leave with a one-page map you can take to your leadership team.", true);
   start(async () => {
     await next("Start"); $("restart").hidden = false; $("about").hidden = true;
@@ -782,7 +782,8 @@ function mapText(m) {
     ["", "Built on the Hyperadaptive Model for AI Integration. © 2026 Melissa M. Reeve, CC BY 4.0. hyperadaptive.solutions/model"]).join("\n");
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-function showMap() {
+async function showMap() { await redeemOnce(); return showMap0(); }
+function showMap0() {
   layout(true); $("stage").hidden = true; $("line").hidden = true; $("strip").hidden = true; $("controls").replaceChildren(); $("controls").className = "controls"; if (TTS) TTS.stop().catch(() => {});
   const m = mapData(), status = el("p", { class: "fine", "aria-live": "polite" }), box = el("div", {});
   $("aside").replaceChildren(el("article", { class: "map" },
@@ -802,6 +803,7 @@ function showMap() {
     el("div", { class: "lead" }, el("h3", { text: "Go deeper in 40 minutes" }), el("p", { text: "Bring your leadership team and run this together." }),
       el("ul", { class: "how" }, el("li", { text: "See where your answers differ from your peers'." }), el("li", { text: "Go one level down into a process you own." }), el("li", { text: "Make the first decision in the room and leave with it written down." })),
       el("p", { class: "fine", text: "Prototype: nothing was sent or saved. In the web app this map goes to " + (G.person.email || "your inbox") + ", and this is where you book." })),
+    invitePanel(), sharePanel(),
     el("div", { class: "acts" },
       DL ? el("button", { class: "btn primary", type: "button", text: "Save the map", onclick: () => { DL.save({ filename: "roi-map.html", data: "<!doctype html><meta charset=\"utf-8\"><title>Your map: finding the ROI in AI</title><pre style=\"font:15px/1.6 Arial,sans-serif;white-space:pre-wrap;max-width:820px;margin:40px auto;padding:0 20px;color:#1A1228\">" + esc(mapText(m)) + "</pre>" }).then(() => { status.textContent = "Saved."; }).catch(e => { status.textContent = e && e.code === "declined" ? "" : "The map could not be saved from this view. Copy it as text instead."; }); } }) : null,
       el("button", { class: "btn", type: "button", text: "Copy as text", onclick: () => {
@@ -813,5 +815,50 @@ function showMap() {
 }
 
 window.__roi = { G: () => G, S: () => S };
-opening();
+
+/* ---------- Phase 3: invite gate ---------- */
+let INVITER = null, INVITES = null, REDEEMED = false;
+async function postJSON(url, body) {
+  try { const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); return await r.json(); } catch (e) { return { ok: false, reason: "network" }; }
+}
+async function gate() {
+  let code = "";
+  try { code = new URLSearchParams(location.search).get("invite") || ""; } catch (e) {}
+  if (code) {
+    const r = await postJSON("/api/invite/start", { code });
+    if (r && r.ok === true) { INVITER = typeof r.inviter === "string" && r.inviter ? r.inviter : null; return opening(); }
+  }
+  return waitlist();
+}
+async function waitlist() {
+  RUN++; S = fresh(); G = freshG(); layout(false); $("restart").hidden = true; $("line").hidden = true; $("stage").hidden = false; put(); setWeb();
+  caption("", "TODO: copy (waitlist headline). This simulation is by invite only.", [], "TODO: copy (waitlist text: join the list and we'll send you an invite).", true);
+  for (;;) {
+    const f = await form([{ k: "email", label: "Work email", email: true, ac: "email" }], "TODO: copy (join button)");
+    const r = await postJSON("/api/waitlist", { email: f.email });
+    if (r && r.ok === true) { $("controls").replaceChildren(); caption("", "TODO: copy (waitlist thank-you)", [], ""); return; }
+  }
+}
+async function redeemOnce() {
+  if (REDEEMED) return; REDEEMED = true;
+  const r = await postJSON("/api/invite/redeem", { firstName: (G.person && G.person.first) || "", email: (G.person && G.person.email) || "" });
+  INVITES = r && r.ok === true && Array.isArray(r.codes) ? r.codes : null;
+}
+function invitePanel() {
+  if (!INVITES) return null;
+  const base = location.origin + "/?invite=", note = el("p", { class: "fine", "aria-live": "polite" });
+  const ask = (show) => postJSON("/api/invite/consent", { show }).then(r => { note.textContent = r && r.ok ? (show ? "TODO: copy (name will show)" : "TODO: copy (name will not show)") : ""; });
+  return el("div", { class: "lead" }, el("h3", { text: "Invite two people" }),
+    el("p", { text: "TODO: copy (invite panel text: each link works once, for 14 days)." }),
+    ...INVITES.map(c => el("p", {}, el("span", { class: "invlink", text: base + c }))),
+    el("p", { text: "TODO: copy (may we show your first name to the people you invite?)" }),
+    el("div", { class: "acts" }, el("button", { class: "btn", type: "button", text: "Yes (TODO: copy)", onclick: () => ask(true) }), el("button", { class: "btn", type: "button", text: "No (TODO: copy)", onclick: () => ask(false) })),
+    note);
+}
+function sharePanel() {
+  // Carries none of their answers and not their name (R6, H5).
+  return el("div", { class: "say2" }, el("h3", { text: "Share this" }), el("p", { text: "TODO: copy (share card)" }));
+}
+
+gate();
 })();

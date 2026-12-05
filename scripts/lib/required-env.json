@@ -1,3 +1,44 @@
 [
-  { "name": "ANTHROPIC_API_KEY", "tier": "RUNTIME", "why": "the answer sorter's only credential (phase 2). Without it every typed answer falls back to the three typical answers", "checks": ["minLength:20", "anthropicKeyShape"] }
+  {
+    "name": "ANTHROPIC_API_KEY",
+    "tier": "RUNTIME",
+    "why": "the answer sorter's only credential (phase 2). Without it every typed answer falls back to the three typical answers",
+    "checks": [
+      "minLength:20",
+      "anthropicKeyShape"
+    ]
+  },
+  {
+    "name": "SUPABASE_URL",
+    "tier": "RUNTIME",
+    "why": "the invite gate's database (phase 3)",
+    "checks": [
+      "httpsOrigin"
+    ]
+  },
+  {
+    "name": "SUPABASE_SECRET_KEY",
+    "tier": "RUNTIME",
+    "why": "server-only database key (phase 3). Never behind NEXT_PUBLIC_",
+    "checks": [
+      "minLength:20",
+      "notAPublishableKey"
+    ]
+  },
+  {
+    "name": "SESSION_SECRET",
+    "tier": "RUNTIME",
+    "why": "signs the run cookie that carries the invite code (phase 3)",
+    "checks": [
+      "minLength:32"
+    ]
+  },
+  {
+    "name": "ADMIN_SECRET",
+    "tier": "RUNTIME",
+    "why": "Melissa's admin route for the first batch of invite codes, and the CI tests (phase 3)",
+    "checks": [
+      "minLength:24"
+    ]
+  }
 ]

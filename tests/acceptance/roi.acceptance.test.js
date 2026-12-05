@@ -16,6 +16,24 @@ test.before(async () => {
 });
 test.after(async () => { await browser.close(); });
 
+// Live-build helpers (phase 3). The invite gate needs a fresh code for every walk.
+const withQuery = (url, q) => { if (!q) return url; q = q.replace(/^\?/, ''); return url + (url.includes('?') ? '&' : '?') + q; };
+const target = () => { const u = new URL(process.env.ROI_URL); const bypass = u.searchParams.get('x-vercel-protection-bypass'); return { origin: u.origin, headers: bypass ? { 'x-vercel-protection-bypass': bypass } : {} }; };
+async function api(pathname, { body, admin = false, cookie } = {}) {
+  const t = target(); const headers = { ...t.headers };
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  if (admin) headers['x-admin-secret'] = process.env.ROI_ADMIN_SECRET || '';
+  if (cookie) headers.cookie = cookie;
+  const res = await fetch(t.origin + pathname, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const set = res.headers.getSetCookie ? res.headers.getSetCookie() : [];
+  const json = await res.json().catch(() => ({}));
+  return { status: res.status, json, cookie: set.map(c => c.split(';')[0]).join('; ') || cookie };
+}
+async function freshCode(issuedAt) {
+  const r = await api('/api/admin/invites', { admin: true, body: issuedAt ? { count: 1, issuedAt: new Date(issuedAt).toISOString() } : { count: 1 } });
+  assert.equal(r.status, 200, 'admin issue failed: ' + JSON.stringify(r.json)); return r.json.codes[0];
+}
+
 // Walk one full run. level: 1 executive, 2 one level down. have: answers on the four structure screens.
 async function walk({ level = 1, mode = 'chip', width = 1280, have = ['no', 'no', 'no', 'no'], voice = false } = {}) {
   const p = await browser.newPage({ viewport: { width, height: 860 } });
@@ -25,7 +43,7 @@ async function walk({ level = 1, mode = 'chip', width = 1280, have = ['no', 'no'
     const tts = { speak: t => { window.__spoken.push(String(t)); return Promise.resolve(); }, stop: () => Promise.resolve(), onState: () => {} };
     window.claude = { use: n => Promise.resolve(n === 'tts' ? tts : null) };
   });
-  await p.goto(pageUrl); await p.waitForTimeout(500);
+  await p.goto(process.env.ROI_URL ? withQuery(pageUrl, 'invite=' + await freshCode()) : pageUrl); await p.waitForTimeout(500);
   const vis = async s => (await p.locator(s).count()) > 0 && await p.locator(s).first().isVisible();
   const screens = []; let tagged = 0, picks = 0, typed = 0, sx = 0, reached = false, idle = 0;
   // Phase 2: the sorter is a network call, so a screen can show no controls while it waits.
@@ -135,21 +153,60 @@ test('F1 no sideways scroll on a phone, and the 850px panel gets the desktop lay
   assert.ok(pn.screens.filter(s => s.sxCols).every(s => s.sxCols === 2), 'structure screens should be two columns at 850px');
 });
 
-// ---- Red: written before the build. Marked todo so the suite stays readable until the live build exists.
-// Once the gate exists, every walk above opens with ?invite=<ROI_INVITE>.
-const open = async (q = '') => { const p = await browser.newPage({ viewport: { width: 1280, height: 860 } }); await p.goto(pageUrl + q); await p.waitForTimeout(500); return p; };
-test('H1 no invite code: a waitlist screen, and no way to start', { todo: 'invite gate not built' }, async () => {
-  const p = await open(); const t = await p.locator('main').innerText(); await p.close();
-  assert.match(t, /invite/i); assert.doesNotMatch(t, /^Start/m);
+// ---- Phase 3: invite gate. Every walk above opens with ?invite=<a fresh code from the admin route>.
+const open = async (q = '') => { const p = await browser.newPage({ viewport: { width: 1280, height: 860 } }); await p.goto(withQuery(pageUrl, q)); await p.waitForTimeout(500); return p; };
+// The waitlist screen: no way to start, and an email box to join the list.
+const waitlistShown = async p => { const t = await p.locator('main').innerText(); return /invite/i.test(t) && !/^Start/m.test(t) && await p.locator('main input[type=email]').first().isVisible(); };
+test('H1 no invite code: a waitlist screen, and no way to start', async () => {
+  const p = await open(); const t = await p.locator('main').innerText(); const w = await waitlistShown(p); await p.close();
+  assert.match(t, /invite/i); assert.doesNotMatch(t, /^Start/m); assert.ok(w, 'waitlist screen with an email box');
 });
-test('H2 a code is spent after one completed run', { todo: 'needs the live lead store' }, () => { assert.fail('write against the invite API: POST /api/invite/redeem twice, second call is refused'); });
-test('H3 finishing the map issues exactly two new invite codes, tied to the person who finished', { todo: 'needs the live lead store' }, () => { assert.fail('write against the invite API: GET /api/invites?owner=<lead> returns two unspent codes'); });
-test('H4 the map offers the two invites with links to copy', { todo: 'invite panel not built' }, async () => {
+const live = process.env.ROI_URL ? false : 'needs a live build (ROI_URL) with ROI_ADMIN_SECRET';
+const person = (name) => ({ firstName: name, email: name.toLowerCase() + '@example.com' });
+// One full run through the API: start with the code, then reach the map. Returns the redeem reply.
+async function apiRun(code, who = person('Dana')) {
+  const s = await api('/api/invite/start', { body: { code } }); assert.equal(s.json.ok, true, 'start refused: ' + JSON.stringify(s.json));
+  return api('/api/invite/redeem', { body: who, cookie: s.cookie });
+}
+test('H2 a code is spent after one completed run', { skip: live }, async () => {
+  const code = await freshCode();
+  const s = await api('/api/invite/start', { body: { code } }); assert.equal(s.json.ok, true);
+  const first = await api('/api/invite/redeem', { body: person('Dana'), cookie: s.cookie }); assert.equal(first.json.ok, true);
+  const again = await api('/api/invite/redeem', { body: person('Dana'), cookie: s.cookie }); assert.equal(again.json.ok, false); assert.equal(again.json.reason, 'spent');
+  const restart = await api('/api/invite/start', { body: { code } }); assert.equal(restart.json.ok, false); assert.equal(restart.json.reason, 'spent');
+});
+test('H3 finishing the map issues exactly two new invite codes, tied to the person who finished', { skip: live }, async () => {
+  const r = await apiRun(await freshCode()); assert.equal(r.json.ok, true); assert.equal(r.json.codes.length, 2);
+  const owned = (await api('/api/admin/invites?owner=' + r.json.personId, { admin: true })).json.invites;
+  assert.equal(owned.length, 2); assert.deepEqual(owned.map(i => i.code).sort(), [...r.json.codes].sort());
+  for (const i of owned) { assert.equal(i.spent_at, null); assert.equal(Date.parse(i.expires_at) - Date.parse(i.issued_at), 14 * 864e5); }
+});
+test('H4 the map offers the two invites with links to copy', async () => {
   const r = await exec(); assert.match(r.map, /invite two people/i); assert.equal((r.map.match(/\?invite=/g) || []).length, 2);
 });
-test('H5 the share card carries none of their answers', { todo: 'share card not built' }, async () => {
+test('H5 the share card carries none of their answers', async () => {
   const r = await run('type', { level: 1, mode: 'type' }); const card = (r.map.split(/Share this/i)[1] || ''); assert.ok(card.length > 0, 'no share card'); assert.doesNotMatch(card, /lunch and learns|Dana/);
 });
-test('H6 every run records who invited whom', { todo: 'needs the live lead store' }, () => { assert.fail('write against the invite API: each lead row carries invited_by'); });
-test('H7 an invite expires 14 days after it is issued', { todo: 'needs the live lead store' }, () => { assert.fail('write against the invite API: a code issued 15 days ago is refused and the waitlist screen shows'); });
-test('H8 the invitee sees who invited them, only with the inviter\'s yes', { todo: 'invite panel not built' }, () => { assert.fail('with consent: the opening screen reads "<first name> invited you". Without: no name anywhere on the page'); });
+test('H6 every run records who invited whom', { skip: live }, async () => {
+  const a = await apiRun(await freshCode(), person('Avery')); assert.equal(a.json.ok, true);
+  const b = await apiRun(a.json.codes[0], person('Blake')); assert.equal(b.json.ok, true);
+  const pa = (await api('/api/admin/people/' + a.json.personId, { admin: true })).json.person;
+  const pb = (await api('/api/admin/people/' + b.json.personId, { admin: true })).json.person;
+  assert.equal(pa.first_name, 'Avery', 'positive control: the person row is readable');
+  assert.equal(pa.invited_by, null); assert.equal(pb.invited_by, a.json.personId); assert.equal(pb.invite_code, a.json.codes[0]);
+});
+test('H7 an invite expires 14 days after it is issued', { skip: live }, async () => {
+  const fresh = await freshCode(Date.now() - 13 * 864e5); assert.equal((await api('/api/invite/start', { body: { code: fresh } })).json.ok, true, 'positive control: 13 days old still works');
+  const old = await freshCode(Date.now() - 15 * 864e5);
+  const r = await api('/api/invite/start', { body: { code: old } }); assert.equal(r.json.ok, false); assert.equal(r.json.reason, 'expired');
+  const p = await browser.newPage({ viewport: { width: 1280, height: 860 } }); await p.goto(withQuery(pageUrl, 'invite=' + old)); await p.waitForTimeout(1500);
+  const w = await waitlistShown(p); await p.close(); assert.ok(w, 'the screen shows the waitlist for an expired code');
+});
+test('H8 the invitee sees who invited them, only with the inviter\'s yes', { skip: live }, async () => {
+  const a = await apiRun(await freshCode(), person('Marisol')); assert.equal(a.json.ok, true);
+  const opening = async code => { const p = await browser.newPage({ viewport: { width: 1280, height: 860 } }); await p.goto(withQuery(pageUrl, 'invite=' + code)); await p.waitForTimeout(1500); const t = await p.locator('body').innerText(); await p.close(); return t; };
+  const without = await opening(a.json.codes[0]);
+  assert.match(without, /Start/, 'positive control: the opening screen rendered'); assert.doesNotMatch(without, /Marisol/i);
+  assert.equal((await api('/api/invite/consent', { body: { show: true }, cookie: a.cookie })).json.ok, true);
+  assert.match(await opening(a.json.codes[1]), /Marisol invited you/i); // the eyebrow is styled in capitals
+});

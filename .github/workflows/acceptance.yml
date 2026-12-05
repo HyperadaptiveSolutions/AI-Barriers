@@ -65,6 +65,7 @@ jobs:
         run: bash .github/scripts/run.sh acceptance npm run test:acceptance
         env:
           ROI_URL: ${{ steps.target.outputs.url }}/?x-vercel-protection-bypass=${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}&x-vercel-set-bypass-cookie=true
+          ROI_ADMIN_SECRET: ${{ secrets.ADMIN_SECRET }}
       - name: Golden set (G1 to G5) through the deploy's /api/sort
         if: always()
         run: |

@@ -17,6 +17,34 @@ const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 type Effort = (typeof EFFORTS)[number];
 
 export const env = {
+  /** Phase 3. Supabase project URL (https origin). */
+  get supabaseUrl(): string {
+    return required("SUPABASE_URL");
+  },
+  /** Phase 3. Supabase secret key. Read only by src/server/supabase.ts. */
+  get supabaseSecretKey(): string {
+    return required("SUPABASE_SECRET_KEY");
+  },
+  /** Phase 3. Signs the run cookie. */
+  get sessionSecret(): string {
+    return required("SESSION_SECRET");
+  },
+  /** Phase 3. Melissa's admin routes (issue the first batch of codes) and the CI tests. */
+  get adminSecret(): string {
+    return required("ADMIN_SECRET");
+  },
+  /** Local runs only: "memory" keeps invites in memory. Refused on Vercel. */
+  get inviteStore(): "memory" | "supabase" {
+    if (process.env.INVITE_STORE === "memory") {
+      if (process.env.VERCEL) throw new Error("INVITE_STORE=memory is for local runs only");
+      return "memory";
+    }
+    return "supabase";
+  },
+  /** A test may backdate a code (H7) everywhere except production. */
+  get allowBackdating(): boolean {
+    return process.env.VERCEL_ENV !== "production";
+  },
   /** The sorter's only credential (phase 2). Checked at build by check-required-env. */
   get anthropicApiKey(): string {
     return required("ANTHROPIC_API_KEY");
