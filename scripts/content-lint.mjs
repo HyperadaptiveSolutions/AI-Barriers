@@ -8,7 +8,8 @@
 //   - "headwind" in any case
 //   - an em dash
 //   - any banned client name
-//   - a file that shows the model graphic without the CC BY credit
+//   - a file that shows the model graphic without the CC BY credit (a hidden
+//     <img> that only holds the file does not count as showing it)
 //
 // It fails when it finds no files, so it can never pass by examining nothing.
 //
@@ -48,7 +49,12 @@ for (const top of ["src", "public"]) {
         if (line.includes(n)) problems.push(`${rel}:${i + 1}  [${n}]  client names never appear`);
       }
     });
-    if (text.includes(BANS.modelGraphic) && !text.includes(BANS.modelCredit)) {
+    // An <img ... hidden> that holds the model file is an asset holder, not the
+    // graphic showing: in the ported prototype, #modelimg is never displayed, and
+    // the script copies its src into the figure it renders WITH the credit
+    // (acceptance test B2 checks that on screen). Every other mention counts.
+    const shown = text.replace(/<img\b[^>]*\bhidden\b[^>]*>/g, (tag) => (tag.includes(BANS.modelGraphic) ? "" : tag));
+    if (shown.includes(BANS.modelGraphic) && !text.includes(BANS.modelCredit)) {
       problems.push(`${rel}  [model credit]  shows ${BANS.modelGraphic} without "${BANS.modelCredit}"`);
     }
   }

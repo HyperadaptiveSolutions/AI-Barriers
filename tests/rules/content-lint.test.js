@@ -24,3 +24,7 @@ test('a folder with no copy files fails rather than passing on nothing', () => {
 test('the real app source is clean', () => {
   const r = lint(ROOT); assert.equal(r.status, 0, r.stderr);
 });
+test('a hidden img that only holds the model file is not the graphic showing', () => {
+  const r = lint(path.join(FIX, 'lint-hidden')); assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /content-lint: 1 file clean/);
+});

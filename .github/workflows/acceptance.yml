@@ -1,0 +1,40 @@
+# Runs the acceptance suite against every Vercel deploy, as soon as Vercel
+# reports it ready. This is the phase 1 evidence CLAUDE.md asks for: A1 to F1
+# with ROI_URL pointed at the preview.
+#
+# Needs one repository secret: VERCEL_AUTOMATION_BYPASS_SECRET (Vercel >
+# Settings > Deployment Protection > Protection Bypass for Automation).
+name: acceptance
+on: deployment_status
+jobs:
+  acceptance:
+    if: github.event.deployment_status.state == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Check the bypass secret is set
+        env:
+          BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          if [ -z "$BYPASS" ]; then echo "VERCEL_AUTOMATION_BYPASS_SECRET is not set in GitHub > Settings > Secrets and variables > Actions"; exit 1; fi
+      - name: Rule tests
+        run: npm run test:rules
+        env:
+          BASE_URL: ${{ github.event.deployment_status.target_url }}
+          BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      - name: Acceptance suite against the deploy
+        run: npm run test:acceptance
+        env:
+          ROI_URL: ${{ github.event.deployment_status.target_url }}/?x-vercel-protection-bypass=${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}&x-vercel-set-bypass-cookie=true
+      - name: Golden set (expected to fail until phase 2)
+        run: npm run test:golden
+        continue-on-error: true

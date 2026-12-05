@@ -20,6 +20,18 @@ Read this at the start of every session. Update it before you finish.
 - Playwright is locked at 1.63.0 in package-lock to match the browser installed in Claude's cloud sandbox.
 - Next: confirm the Vercel deploy log, then phase 1.
 
+## December 5, 2026: phase 0 deployed
+- Vercel built 50c5403 (deploy dpl_ELFmWfU4tVw5QAv6E2FJUQPqeEov). Build log shows env check, content lint and bundle check passing. `/api/health` on the deploy: 200, `{"ok":true,"commit":"50c5403..."}`.
+
+## December 5, 2026: phase 1 port (local green, awaiting Melissa's review)
+- `scripts/extract-prototype.mjs` (`npm run prototype:extract`) splits v13 into `public/fonts`, `public/img`, `public/roi/engine.js` (script, verbatim), `src/roi/roi.css` and `src/roi/markup.ts`. Generated files: re-run the script, never hand-edit.
+- `src/app/page.tsx` renders the markup and loads the engine after hydration. Test hooks unchanged.
+- Acceptance against local `next start`: 16 pass, 8 todo (red first: 0 of 16 against the phase 0 placeholder). Screenshots of v13 and the port match pixel for pixel at 1280px and 390px, opening screen and the screen after Start.
+- Content lint: a hidden `<img>` that only holds the model file no longer counts as the graphic showing (v13's `#modelimg`). The credit renders with the figure (B2).
+- `.github/workflows/acceptance.yml` runs rules + acceptance against every Vercel deploy. Needs the GitHub secret `VERCEL_AUTOMATION_BYPASS_SECRET`. Claude's sandbox cannot reach *.vercel.app, so CI is where preview evidence comes from.
+- The prototype still uses `window.claude` (absent on the live site, so it falls back) and keyword `classify` for typed answers. Phase 2 replaces the keyword path (R3).
+- Copy to review before launch (Melissa's words, unchanged): the about box says "In this prototype, what you type is read by Claude".
+
 ## Environment
 - Vercel: Melissa is creating the project (Dec 5). Plan: Vercel Authentication on for previews, Protection Bypass for Automation for tests. Production not password protected; the invite gate is the protection.
 - Supabase: not needed until phase 3. Move to Pro before the January pilot (free projects pause when idle).

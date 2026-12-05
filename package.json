@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "next dev",
     "prebuild": "node scripts/check-required-env.mjs && node scripts/content-lint.mjs",
+    "prototype:extract": "node scripts/extract-prototype.mjs",
     "build": "next build",
     "postbuild": "node scripts/ci-check-bundle-no-service-role.mjs",
     "start": "next start",
