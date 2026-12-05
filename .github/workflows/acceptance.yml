@@ -37,10 +37,12 @@ jobs:
           echo "url=${URL%/}" >> "$GITHUB_OUTPUT"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "Testing $URL at $SHA"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
-          ref: ${{ steps.target.outputs.sha }}
-      - uses: actions/setup-node@v4
+          fetch-depth: 0
+      - name: Check out the deployed commit
+        run: git checkout "${{ steps.target.outputs.sha }}"
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -57,9 +59,19 @@ jobs:
           BASE_URL: ${{ steps.target.outputs.url }}
           BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
       - name: Acceptance suite against the deploy
+        if: always()
         run: npm run test:acceptance
         env:
           ROI_URL: ${{ steps.target.outputs.url }}/?x-vercel-protection-bypass=${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}&x-vercel-set-bypass-cookie=true
-      - name: Golden set (expected to fail until phase 2)
-        run: npm run test:golden
-        continue-on-error: true
+      - name: Golden set (G1 to G5) through the deploy's /api/sort
+        run: |
+          if [ ! -f src/app/api/sort/route.ts ]; then echo "This commit has no sorter yet (before phase 2); skipping golden."; exit 0; fi
+          npm run test:golden
+        env:
+          ROI_SORTER: tests/golden/live-sorter.js
+          SORTER_URL: ${{ steps.target.outputs.url }}
+          BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          GOLDEN_OUT: golden-out.json
+      - name: Golden report (score and every miss, as annotations)
+        if: always()
+        run: test -f golden-out.json && node tests/golden/report.js golden-out.json || echo "no golden output"

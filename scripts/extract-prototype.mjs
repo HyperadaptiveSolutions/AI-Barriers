@@ -16,9 +16,18 @@
 //   public/roi/engine.js     the prototype's script, verbatim
 //   src/roi/roi.css          the prototype's styles
 //   src/roi/markup.ts        the prototype's body markup, as a string
+//   src/server/sorter/content.generated.mjs  Melissa's barrier names, meanings,
+//                            "looks like" lines and the three questions, read
+//                            out of the script so the sorter prompt and the
+//                            screen can never disagree
+//
+// Phase 2 also PATCHES the script, in the open, below (PATCHES). Each patch
+// names the exact v13 text it replaces, which must appear exactly once, so a
+// change to v13 fails this script instead of silently skipping a patch.
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
+import vm from "node:vm";
 
 const ROOT = process.cwd();
 const SRC = join(ROOT, "reference", "prototype-v13.html");
@@ -77,9 +86,104 @@ if (DATA.test(js)) throw new Error("the script embeds an asset; this port does n
 // them, so the port keeps them.
 const HOST = "/* Host rules the approved prototype ran with. */\nbody{margin:0}img{max-width:100%}[hidden]{display:none!important}\n";
 
+// ---------- phase 2 patches (R2, R3) ----------
+// classify(): v13 asked the artifact's model and applied its read with no
+// confirm step when the model was there, and pre-ticked boxes by keyword when it
+// was not. Both break the rules: the executive confirms (R2), and there is no
+// keyword fallback (R3). The replacement asks our own /api/sort route, always
+// shows the confirm screen with the sorter's picks pre-ticked, asks Melissa's
+// one follow-up when the sorter says "ask", and falls back to the topic's three
+// typical answers as tick boxes. Every screen string below already exists in
+// v13, except the follow-up question, which Melissa chose on 2026-12-05.
+const CLASSIFY_NEW = `async function sortVia(t, said) {
+  try {
+    const res = await alive(fetch("/api/sort", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ topic: t.id, answer: said.slice(0, 900) }) }));
+    if (!res.ok) return { result: "fallback" };
+    const d = await alive(res.json());
+    if (d && d.result === "ask") return d;
+    if (d && d.result === "barriers" && Array.isArray(d.barriers)) return { result: "barriers", barriers: uniq(d.barriers.filter(h => BKEYS.includes(h))) };
+  } catch (e) {}
+  return { result: "fallback" };
+}
+const FOLLOW_UP = "Picture one person trying to get there. What stops them?";
+async function classify(t, said) {
+  caption(t.name, "\u2026", [], "", true);
+  let r = await sortVia(t, said);
+  if (r.result === "ask") {
+    caption(t.name, FOLLOW_UP, [], "You said: " + said);
+    const more = await topicAsk(t);
+    if (more.kind === "picks") return uniq(more.picks.flatMap(i => t.opts[i][1]));
+    if (more.kind !== "typed") return [];
+    said = said + " " + more.text;
+    caption(t.name, "\u2026", [], "", true);
+    r = await sortVia(t, said);
+    if (r.result === "ask") r = { result: "fallback" };
+  }
+  put();
+  const c = $("controls");
+  if (r.result === "fallback") {
+    const on = new Set();
+    caption(t.name, "Which of these does that run into?", [], "You said: " + said);
+    return alive(new Promise(res => {
+      c.className = "controls card";
+      c.replaceChildren(el("p", { class: "lbl", text: "Tick every one that fits. Most answers touch more than one." }),
+        ...t.opts.map((o, i) => { const bt = el("button", { class: "btn chk", type: "button", role: "checkbox", "aria-checked": "false", onclick: () => { if (on.has(i)) on.delete(i); else on.add(i); bt.setAttribute("aria-checked", String(on.has(i))); } }, el("i", { "aria-hidden": "true" }), el("span", { text: o[0] })); return bt; }),
+        el("button", { class: "btn primary", type: "button", text: "Those are the ones", onclick: () => { c.replaceChildren(); c.className = "controls"; res(uniq([...on].sort().flatMap(i => t.opts[i][1]))); } }));
+    }));
+  }
+  const on = new Set(r.barriers);
+  caption(t.name, on.size ? "Here's my read of that. Change it if I'm off." : "Which of these does that run into?", [], "You said: " + said);
+  return alive(new Promise(res => {
+    c.className = "controls card";
+    c.replaceChildren(el("p", { class: "lbl", text: "Tick every one that fits. Most answers touch more than one." }),
+      ...BKEYS.map(b => { const bt = el("button", { class: "btn chk", type: "button", role: "checkbox", "aria-checked": String(on.has(b)), onclick: () => { if (on.has(b)) on.delete(b); else on.add(b); bt.setAttribute("aria-checked", String(on.has(b))); } }, el("i", { "aria-hidden": "true" }), el("span", {}, BAR[b], el("small", { text: MEANS[b] }))); return bt; }),
+      el("button", { class: "btn primary", type: "button", text: "Those are the ones", onclick: () => { c.replaceChildren(); c.className = "controls"; res(BKEYS.filter(b => on.has(b))); } }));
+  }));
+}
+`;
+
+function once(text, find, what) {
+  const at = text.indexOf(find);
+  if (at < 0) throw new Error(`patch '${what}': v13 text not found`);
+  if (text.indexOf(find, at + 1) !== -1) throw new Error(`patch '${what}': v13 text found more than once`);
+  return at;
+}
+function patch(text) {
+  // 1. Replace classify(), from its first line to the line before topicAsk().
+  const a = once(text, "async function classify(t, said) {", "classify start");
+  const b = once(text, "function topicAsk(t) {", "classify end");
+  if (b < a) throw new Error("patch 'classify': topicAsk comes before classify");
+  text = text.slice(0, a) + CLASSIFY_NEW + text.slice(b);
+  // 2. Remove the keyword table. Nothing else used it (checked: one use, in classify).
+  const k = once(text, "const KW = {", "keyword table");
+  const end = text.indexOf("};\n", k);
+  text = text.slice(0, k) + "/* Phase 2: the keyword table (KW) is removed. R3: never fall back to keyword matching. */" + text.slice(end + 2);
+  if (/\bKW\b/.test(text.replace("(KW)", ""))) throw new Error("patch: KW still referenced");
+  return text;
+}
+
+// ---------- sorter content, from the script (single source) ----------
+function constBlock(text, name) {
+  const at = once(text, `const ${name} = `, name);
+  let i = text.indexOf("=", at) + 1, depth = 0, started = false;
+  for (; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '"') { i++; while (text[i] !== '"') { if (text[i] === "\\") i++; i++; } continue; }
+    if (ch === "{" || ch === "[") { depth++; started = true; }
+    if (ch === "}" || ch === "]") depth--;
+    if (started && depth === 0) return text.slice(at, i + 1) + ";";
+  }
+  throw new Error(`could not read ${name}`);
+}
+const ctx = {};
+vm.runInNewContext(["BKEYS", "BAR", "MEANS", "LOOKS", "TOPICS"].map((n) => constBlock(js, n)).join("\n") + "\nthis.out = { BKEYS, BAR, MEANS, LOOKS, TOPICS: TOPICS.map(t => ({ id: t.id, name: t.name, q: t.q })) };", ctx);
+const content = ctx.out;
+if (content.BKEYS.join() !== "governance,connectivity,coordination,literacy,process") throw new Error("unexpected BKEYS in v13");
+
 const banner = (what) => `/* GENERATED by scripts/extract-prototype.mjs from reference/prototype-v13.html. ${what} Do not edit; re-run the script. */\n`;
 write("src/roi/roi.css", banner("Styles, verbatim apart from asset paths.") + HOST + css);
 write("src/roi/markup.ts", banner("Body markup, verbatim apart from asset paths.") + "export const MARKUP: string = " + JSON.stringify(markup) + ";\n");
-write("public/roi/engine.js", banner("The prototype's script, verbatim.") + js);
+write("public/roi/engine.js", banner("The prototype's script, verbatim apart from the phase 2 patches listed in the script.") + patch(js));
+write("src/server/sorter/content.generated.mjs", banner("Melissa's barrier copy, read from the prototype.") + "export const CONTENT = " + JSON.stringify(content, null, 2) + ";\n");
 
 console.log(`extract-prototype: ${ASSETS.length} assets, ${css.length} chars of CSS, ${markup.length} chars of markup, ${js.length} chars of script.`);

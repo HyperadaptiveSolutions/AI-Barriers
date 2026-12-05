@@ -13,7 +13,23 @@ export function required(name: string): string {
   return v;
 }
 
+const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+type Effort = (typeof EFFORTS)[number];
+
 export const env = {
+  /** The sorter's only credential (phase 2). Checked at build by check-required-env. */
+  get anthropicApiKey(): string {
+    return required("ANTHROPIC_API_KEY");
+  },
+  /** Flippable without a deploy. Default Opus 5.5; Melissa decides any change. */
+  get sorterModel(): string {
+    return process.env.SORTER_MODEL || "claude-opus-5-5";
+  },
+  /** Sorting one answer is classification, so low effort. Flippable. */
+  get sorterEffort(): Effort {
+    const v = process.env.SORTER_EFFORT as Effort | undefined;
+    return v && EFFORTS.includes(v) ? v : "low";
+  },
   /** The commit Vercel built, or null for a local build. Not a secret. */
   get commit(): string | null {
     return process.env.VERCEL_GIT_COMMIT_SHA || null;

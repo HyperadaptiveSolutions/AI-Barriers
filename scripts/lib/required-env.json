@@ -1,1 +1,3 @@
-[]
+[
+  { "name": "ANTHROPIC_API_KEY", "tier": "RUNTIME", "why": "the answer sorter's only credential (phase 2). Without it every typed answer falls back to the three typical answers", "checks": ["minLength:20", "anthropicKeyShape"] }
+]
