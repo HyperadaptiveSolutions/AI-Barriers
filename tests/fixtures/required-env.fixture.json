@@ -1,0 +1,4 @@
+[
+  { "name": "FIXTURE_SECRET", "tier": "RUNTIME", "why": "test fixture", "checks": ["minLength:32"] },
+  { "name": "FIXTURE_KEY", "tier": "RUNTIME", "why": "test fixture", "checks": ["minLength:20", "anthropicKeyShape"] }
+]

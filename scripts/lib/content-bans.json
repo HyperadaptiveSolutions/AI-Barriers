@@ -1,0 +1,10 @@
+{
+  "_comment": "R4. Single source for copy that must never reach an executive's screen. Read by scripts/content-lint.mjs.",
+  "words": [
+    { "pattern": "headwind", "flags": "i", "rule": "headwind", "detail": "say \"barriers\", never \"headwinds\"" },
+    { "pattern": "—", "flags": "", "rule": "em dash", "detail": "no em dashes" }
+  ],
+  "names": ["Greenfield", "GE Appliances", "Keypath", "Paymentology"],
+  "modelGraphic": "model.webp",
+  "modelCredit": "© 2026 Melissa M. Reeve. Licensed CC BY 4.0"
+}

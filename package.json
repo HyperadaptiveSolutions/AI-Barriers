@@ -1,1 +1,34 @@
-{ "name": "ai-barriers", "private": true, "scripts": { "test:acceptance": "node --test tests/acceptance/roi.acceptance.test.js", "test:golden": "node --test tests/golden/golden.test.js" }, "devDependencies": { "playwright": "^1.48.0" } }
+{
+  "name": "ai-barriers",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "prebuild": "node scripts/check-required-env.mjs && node scripts/content-lint.mjs",
+    "build": "next build",
+    "postbuild": "node scripts/ci-check-bundle-no-service-role.mjs",
+    "start": "next start",
+    "content:lint": "node scripts/content-lint.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"tests/rules/*.test.js\"",
+    "test:rules": "node --test \"tests/rules/*.test.js\"",
+    "test:acceptance": "node --test tests/acceptance/roi.acceptance.test.js",
+    "test:golden": "node --test tests/golden/golden.test.js"
+  },
+  "dependencies": {
+    "next": "^15.5.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.9.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "dotenv": "^17.2.0",
+    "playwright": "^1.48.0",
+    "typescript": "^5.6.3"
+  }
+}
