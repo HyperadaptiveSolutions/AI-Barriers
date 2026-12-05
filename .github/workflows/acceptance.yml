@@ -5,16 +5,41 @@
 # Needs one repository secret: VERCEL_AUTOMATION_BYPASS_SECRET (Vercel >
 # Settings > Deployment Protection > Protection Bypass for Automation).
 name: acceptance
-on: deployment_status
+#
+# Two triggers, because Vercel can report a ready deploy either way:
+#   repository_dispatch "vercel.deployment.success" (runs from the workflow
+#   file on main), and deployment_status (when Vercel creates GitHub deployments).
+on:
+  repository_dispatch:
+    types: [vercel.deployment.success]
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Deployment URL to test
+        required: true
+      sha:
+        description: Commit to check out
+        required: true
 jobs:
   acceptance:
-    if: github.event.deployment_status.state == 'success'
+    if: github.event_name != 'deployment_status' || github.event.deployment_status.state == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Work out which deploy to test
+        id: target
+        env:
+          URL: ${{ github.event.client_payload.url || github.event.deployment_status.target_url || inputs.url }}
+          SHA: ${{ github.event.client_payload.git.sha || github.event.deployment.sha || inputs.sha }}
+        run: |
+          case "$URL" in http*) ;; *) URL="https://$URL" ;; esac
+          echo "url=${URL%/}" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "Testing $URL at $SHA"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.deployment.sha }}
+          ref: ${{ steps.target.outputs.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -29,12 +54,12 @@ jobs:
       - name: Rule tests
         run: npm run test:rules
         env:
-          BASE_URL: ${{ github.event.deployment_status.target_url }}
+          BASE_URL: ${{ steps.target.outputs.url }}
           BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
       - name: Acceptance suite against the deploy
         run: npm run test:acceptance
         env:
-          ROI_URL: ${{ github.event.deployment_status.target_url }}/?x-vercel-protection-bypass=${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}&x-vercel-set-bypass-cookie=true
+          ROI_URL: ${{ steps.target.outputs.url }}/?x-vercel-protection-bypass=${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}&x-vercel-set-bypass-cookie=true
       - name: Golden set (expected to fail until phase 2)
         run: npm run test:golden
         continue-on-error: true
