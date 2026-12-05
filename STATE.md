@@ -36,7 +36,8 @@ Read this at the start of every session. Update it before you finish.
 - Phase 2 for merge is acb18ac. Phase 3 commits sit on top of it on the same branch.
 - Built: invite core (`src/server/invites/`), Supabase schema (`supabase/migrations/20261205000001_invite_gate.sql`, not applied yet), routes /api/invite/{start,redeem,consent}, /api/waitlist, /api/admin/invites, /api/admin/people/[id], signed run cookie (`src/server/session.ts`), gate on the screen (patches 3 to 6 in `scripts/extract-prototype.mjs`).
 - Local, in-memory store (INVITE_STORE=memory): rules 50/50, acceptance 24/24 (H1 to H8 included). Not yet run against Supabase or the preview.
-- The preview build fails until Vercel has SUPABASE_URL, SUPABASE_SECRET_KEY, SESSION_SECRET, ADMIN_SECRET. CI also needs GitHub secret ADMIN_SECRET.
+- Supabase project AI-Barriers (ref vqcgvxhsrtrnhlnydbnn, us-west-2). Migration `20261205000001_invite_gate.sql` applied through the Supabase connector on December 5; service_role can use the tables and complete_run, anon cannot.
+- Melissa set SUPABASE_URL, SUPABASE_SECRET_KEY, SESSION_SECRET, ADMIN_SECRET in Vercel (Production and Preview) and ADMIN_SECRET in GitHub, December 5.
 - terrain-read's code alphabet still contains "0" despite its comment; this repo drops it (R5).
 - TODO: copy on the waitlist, invite panel, name question, share card. The prototype's "Prototype: nothing is sent or stored yet" lines are still on screen (Melissa's copy; phase 4).
 - Deferred: rate limit on /api/invite/start (code space 28^6), switching Vercel production protection to Standard.
