@@ -32,7 +32,7 @@ Read this at the start of every session. Update it before you finish.
 - The prototype still uses `window.claude` (absent on the live site, so it falls back) and keyword `classify` for typed answers. Phase 2 replaces the keyword path (R3).
 - Copy to review before launch (Melissa's words, unchanged): the about box says "In this prototype, what you type is read by Claude".
 
-## December 5, 2026: phase 2 answer sorter (branch claude/project-thread-1itj41; local green, golden pending on the preview)
+## December 5, 2026: phase 2 answer sorter (branch claude/project-thread-1itj41; golden FAILING on the preview)
 - `POST /api/sort` (`src/app/api/sort/route.ts`) -> `src/server/sorter/core.mjs` (prompt, validation, one retry, fallback) -> `src/server/sorter/model.ts` (Anthropic SDK, structured output). Model `claude-opus-5-5` at `low` effort by default; `SORTER_MODEL` / `SORTER_EFFORT` flip it without a deploy.
 - Barrier copy for the prompt is read out of v13 into `src/server/sorter/content.generated.mjs` by `extract-prototype.mjs`, so screen and prompt cannot disagree. No golden row is in the prompt (rule test checks).
 - `extract-prototype.mjs` now patches v13's script in the open: `classify` asks `/api/sort`, always shows the confirm screen with picks pre-ticked (R2), asks Melissa's follow-up once ("Picture one person trying to get there. What stops them?", chosen Dec 5), and falls back to the topic's three typical answers (R3). The keyword table is removed.
@@ -40,6 +40,10 @@ Read this at the start of every session. Update it before you finish.
 - Tests: `npm test` 31 pass (sorter core 10, sorter screen 6, plus phase 0). Acceptance 16 pass locally (typed answers take the fallback path without a real key).
 - Golden runs in GitHub against the deploy's `/api/sort` (`tests/golden/live-sorter.js`), with misses posted as annotations by `tests/golden/report.js`.
 - Behaviour to confirm with Melissa: "I don't know" or "handled" on the follow-up screen records no barrier for that topic.
+
+- Preview run for eadc0a6 (GitHub check run 145825637682): rules 31/31, acceptance 16 pass / 8 todo, golden 2 of 5 (G4, G5 pass; G1 33% exact, G2 1 unticked answer given a barrier, G3 6 labeled answers got nothing). Model claude-opus-5-5, effort low, 0 fallbacks.
+- Main miss patterns: "ask" on 14 short answers (mostly AI strategy), and one barrier where Melissa ticked two. Not tuned: waiting on Melissa's choice of how to improve without fitting the prompt to the golden rows.
+- Acceptance walker now waits (up to 30 s) on screens with nothing to press, which is what the screen shows during the sort call. Assertions unchanged.
 
 ## Earlier note: phase 2 plan
 - Found in the port: with a model, `classify` applies its read with no confirm step (breaks R2); without one it pre-ticks by keyword (breaks R3). Two other model uses on the one-level-down path are out of phase 2 scope unless Melissa says otherwise.
