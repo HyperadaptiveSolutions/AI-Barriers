@@ -1,6 +1,6 @@
 // In-memory store with the same contract as the Supabase store. Tests only.
 export function memoryStore() {
-  const invites = new Map(), people = new Map(), runs = new Map(), waitlist = [];
+  const invites = new Map(), people = new Map(), runs = new Map(), waitlist = [], failures = [];
   return {
     _dump: () => ({ invites, people, runs, waitlist }),
     async getInvite(code) { return invites.get(code) ?? null; },
@@ -23,6 +23,8 @@ export function memoryStore() {
       return "ok";
     },
     async setShowName(id, show) { const p = people.get(id); if (!p) return false; p.show_name = show; return true; },
-    async addWaitlist(row) { waitlist.push({ ...row }); }
+    async addWaitlist(row) { waitlist.push({ ...row }); },
+    async countFailures(visitor, since) { return failures.filter((f) => f.visitor === visitor && f.at >= since).length; },
+    async recordFailure(visitor, at) { failures.push({ visitor, at }); }
   };
 }

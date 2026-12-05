@@ -6,3 +6,5 @@ export function completeRun(store: InviteStore, a: { runId?: unknown; code: unkn
 export function setShowName(store: InviteStore, personId: unknown, show: unknown): Promise<{ ok: true } | Refused>;
 export function joinWaitlist(store: InviteStore, email: unknown, now?: number): Promise<{ ok: true } | Refused>;
 export function issueCodes(store: InviteStore, count: unknown, now?: number): Promise<{ ok: true; codes: string[] } | Refused>;
+export const GUESS_LIMIT: number;
+export function guardedStart(store: InviteStore, raw: unknown, visitor: string | null, now?: number): Promise<{ ok: true; code: string; runId: string; inviter: string | null } | Refused>;

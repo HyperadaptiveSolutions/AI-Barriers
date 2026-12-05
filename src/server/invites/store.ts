@@ -30,6 +30,12 @@ function supabaseStore(): InviteStore {
     },
     async addWaitlist(row) { await one(db().from("waitlist").insert(row)); },
     listOwned: (owner) => one(db().from("invites").select("*").eq("owner", owner).order("code")),
+    async countFailures(visitor, since) {
+      const { count, error } = await db().from("start_failures").select("*", { count: "exact", head: true }).eq("visitor", visitor).gte("at", since);
+      if (error) throw new Error(error.message);
+      return count ?? 0;
+    },
+    async recordFailure(visitor, at) { await one(db().from("start_failures").insert({ visitor, at })); },
   };
 }
 

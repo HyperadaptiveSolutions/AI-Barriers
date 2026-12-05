@@ -108,3 +108,11 @@ test("the waitlist takes a valid email and refuses anything else", async () => {
   assert.equal((await C.joinWaitlist(s, "lee@co.com")).ok, true);
   assert.equal(s._dump().waitlist.length, 1);
 });
+
+test("guessing is limited: 20 refused codes from one visitor in 15 minutes locks them out, then it lifts", async () => {
+  const s = M.memoryStore(); const good = await seed(s);
+  for (let i = 0; i < C.GUESS_LIMIT; i++) assert.equal((await C.guardedStart(s, "ACDEFG", "v1", T0 + i)).reason, "unknown");
+  assert.deepEqual(await C.guardedStart(s, good, "v1", T0 + 100), { ok: false, reason: "too_many" }, "even a good code is refused while locked");
+  assert.equal((await C.guardedStart(s, good, "v2", T0 + 100)).ok, true, "positive control: another visitor is not affected");
+  assert.equal((await C.guardedStart(s, good, "v1", T0 + 16 * 60 * 1000)).ok, true, "the lock lifts after the window");
+});

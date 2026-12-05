@@ -27,6 +27,22 @@ function refusal(inv, now) {
   return null;
 }
 
+export const GUESS_LIMIT = 20;           // refused codes per visitor
+export const GUESS_WINDOW_MIN = 15;     // per this many minutes
+
+/**
+ * startRun with a limit on guessing: after GUESS_LIMIT refused codes from one
+ * visitor (a hashed IP, never the raw address) in GUESS_WINDOW_MIN minutes,
+ * every code is refused, even a good one, until the window passes.
+ */
+export async function guardedStart(store, raw, visitor, now = Date.now()) {
+  const since = new Date(now - GUESS_WINDOW_MIN * 60 * 1000).toISOString();
+  if (visitor && (await store.countFailures(visitor, since)) >= GUESS_LIMIT) return { ok: false, reason: "too_many" };
+  const r = await startRun(store, raw, now);
+  if (!r.ok && visitor) await store.recordFailure(visitor, new Date(now).toISOString());
+  return r;
+}
+
 /**
  * Session start. Checks the code and opens a run. Does not spend the code:
  * an abandoned run leaves it unspent.

@@ -10,4 +10,6 @@ export interface InviteStore {
   setShowName(id: string, show: boolean): Promise<boolean>;
   addWaitlist(row: { email: string; created_at: string }): Promise<void>;
   listOwned(owner: string): Promise<Invite[]>;
+  countFailures(visitor: string, since: string): Promise<number>;
+  recordFailure(visitor: string, at: string): Promise<void>;
 }

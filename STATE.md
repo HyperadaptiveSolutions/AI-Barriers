@@ -40,7 +40,9 @@ Read this at the start of every session. Update it before you finish.
 - Melissa set SUPABASE_URL, SUPABASE_SECRET_KEY, SESSION_SECRET, ADMIN_SECRET in Vercel (Production and Preview) and ADMIN_SECRET in GitHub, December 5.
 - terrain-read's code alphabet still contains "0" despite its comment; this repo drops it (R5).
 - TODO: copy on the waitlist, invite panel, name question, share card. The prototype's "Prototype: nothing is sent or stored yet" lines are still on screen (Melissa's copy; phase 4).
-- Deferred: rate limit on /api/invite/start (code space 28^6), switching Vercel production protection to Standard.
+- Guess limit on /api/invite/start: 20 refused codes per visitor (keyed hash of IP) per 15 minutes (migration 20261205000002, applied).
+- Melissa chose (Dec 5): previews and production share one database; WIPE TEST ROWS BEFORE THE PILOT (people/invites/runs/start_failures/waitlist with example.com emails or created by CI).
+- Deferred: switching Vercel production protection to Standard (at launch).
 
 ## December 5, 2026: phase 2 answer sorter (branch claude/project-thread-1itj41; golden green on the preview, awaiting Melissa's review)
 - `POST /api/sort` (`src/app/api/sort/route.ts`) -> `src/server/sorter/core.mjs` (prompt, validation, one retry, fallback) -> `src/server/sorter/model.ts` (Anthropic SDK, structured output). Model `claude-opus-5-5` at `low` effort by default; `SORTER_MODEL` / `SORTER_EFFORT` flip it without a deploy.
