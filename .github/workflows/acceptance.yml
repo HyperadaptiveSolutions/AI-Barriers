@@ -47,6 +47,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Use this workflow's run.sh even on older commits
+        run: git show ${{ github.sha }}:.github/scripts/run.sh > /tmp/run.sh 2>/dev/null && cp /tmp/run.sh .github/scripts/run.sh || true
       - run: npx playwright install --with-deps chromium
       - name: Check the bypass secret is set
         env:
@@ -54,19 +56,19 @@ jobs:
         run: |
           if [ -z "$BYPASS" ]; then echo "VERCEL_AUTOMATION_BYPASS_SECRET is not set in GitHub > Settings > Secrets and variables > Actions"; exit 1; fi
       - name: Rule tests
-        run: npm run test:rules
+        run: bash .github/scripts/run.sh rules npm run test:rules
         env:
           BASE_URL: ${{ steps.target.outputs.url }}
           BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
       - name: Acceptance suite against the deploy
         if: always()
-        run: npm run test:acceptance
+        run: bash .github/scripts/run.sh acceptance npm run test:acceptance
         env:
           ROI_URL: ${{ steps.target.outputs.url }}/?x-vercel-protection-bypass=${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}&x-vercel-set-bypass-cookie=true
       - name: Golden set (G1 to G5) through the deploy's /api/sort
         run: |
           if [ ! -f src/app/api/sort/route.ts ]; then echo "This commit has no sorter yet (before phase 2); skipping golden."; exit 0; fi
-          npm run test:golden
+          bash .github/scripts/run.sh golden npm run test:golden
         env:
           ROI_SORTER: tests/golden/live-sorter.js
           SORTER_URL: ${{ steps.target.outputs.url }}
