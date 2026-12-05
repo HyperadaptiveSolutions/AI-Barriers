@@ -23,7 +23,7 @@ Read this at the start of every session. Update it before you finish.
 ## December 5, 2026: phase 0 deployed
 - Vercel built 50c5403 (deploy dpl_ELFmWfU4tVw5QAv6E2FJUQPqeEov). Build log shows env check, content lint and bundle check passing. `/api/health` on the deploy: 200, `{"ok":true,"commit":"50c5403..."}`.
 
-## December 5, 2026: phase 1 port (local green, awaiting Melissa's review)
+## December 5, 2026: phase 1 port (merged to main 2338121, production READY behind Vercel Authentication on all deployments)
 - `scripts/extract-prototype.mjs` (`npm run prototype:extract`) splits v13 into `public/fonts`, `public/img`, `public/roi/engine.js` (script, verbatim), `src/roi/roi.css` and `src/roi/markup.ts`. Generated files: re-run the script, never hand-edit.
 - `src/app/page.tsx` renders the markup and loads the engine after hydration. Test hooks unchanged.
 - Acceptance against local `next start`: 16 pass, 8 todo (red first: 0 of 16 against the phase 0 placeholder). Screenshots of v13 and the port match pixel for pixel at 1280px and 390px, opening screen and the screen after Start.
@@ -32,7 +32,11 @@ Read this at the start of every session. Update it before you finish.
 - The prototype still uses `window.claude` (absent on the live site, so it falls back) and keyword `classify` for typed answers. Phase 2 replaces the keyword path (R3).
 - Copy to review before launch (Melissa's words, unchanged): the about box says "In this prototype, what you type is read by Claude".
 
+## Next: phase 2 (plan sent, awaiting approval)
+- Found in the port: with a model, `classify` applies its read with no confirm step (breaks R2); without one it pre-ticks by keyword (breaks R3). Two other model uses on the one-level-down path are out of phase 2 scope unless Melissa says otherwise.
+- Acceptance workflow did not start on the 2338121 deploy (no Actions run on the commit). Asked Melissa to check the Actions tab.
+
 ## Environment
-- Vercel: Melissa is creating the project (Dec 5). Plan: Vercel Authentication on for previews, Protection Bypass for Automation for tests. Production not password protected; the invite gate is the protection.
+- Vercel: project ai-barriers. Vercel Authentication on ALL deployments until phase 3 (switch back to Standard then). Previews Protection Bypass for Automation for tests. Production not password protected; the invite gate is the protection.
 - Supabase: not needed until phase 3. Move to Pro before the January pilot (free projects pause when idle).
 - No environment variables are needed yet.
