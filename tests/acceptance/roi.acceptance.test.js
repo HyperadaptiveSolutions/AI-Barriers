@@ -280,7 +280,18 @@ async function voicePage() {
   return { b, p };
 }
 const vlog = p => p.evaluate(() => (window.__voiceLog || []).map(x => ({ ...x })));
-const nextScreen = async p => { const btn = p.locator('#controls .btn.primary'); if (await btn.count() && await btn.first().isVisible()) await btn.first().click(); else await p.locator('#controls .btn').first().click(); };
+// Moves one screen on, whatever the screen asks for (a pick, an answer, a button). Waits while the sorter thinks.
+const nextScreen = async p => {
+  for (let i = 0; i < 40; i++) {
+    const v = async sel => (await p.locator(sel).count()) > 0;
+    if (await v('.pk:visible')) return p.locator('.pk:visible').first().click();
+    if (await v('#field:visible')) { await p.fill('#field', 'Security reviews every request'); return p.press('#field', 'Enter'); }
+    if (await v('.fld input:visible')) { for (const el of await p.locator('.fld input:visible').all()) await el.fill((await el.getAttribute('type')) === 'email' ? 'dana+voice@example.com' : 'Dana'); return p.click('#controls .btn.primary'); }
+    if (await v('#controls .btn.primary:visible')) return p.locator('#controls .btn.primary:visible').first().click();
+    if (await v('#controls .btn:visible')) return p.locator('#controls .btn:visible').first().click();
+    await p.waitForTimeout(250);
+  }
+};
 test('J1 every screen speaks within one second of appearing', { skip: voiceLive }, async () => {
   const { b, p } = await voicePage();
   try {
@@ -318,7 +329,7 @@ test('J3 the mic turns speech into text in the answer box', { skip: voiceLive },
     await p.addInitScript(() => { window.__voiceDry = true;
       window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { setTimeout(() => { const r = [{ transcript: 'Security reviews every request' }]; r.isFinal = true; this.onresult({ resultIndex: 0, results: [r] }); }, 100); } stop() { setTimeout(() => this.onend && this.onend(), 10); } }; });
     await p.goto(withQuery(pageUrl, 'invite=' + await freshCode())); await p.waitForTimeout(800);
-    for (let i = 0; i < 40 && !(await p.locator('#field').count() && await p.locator('#field').isVisible()); i++) { if (await p.locator('.pk').count() && await p.locator('.pk').first().isVisible()) await p.locator('.pk').first().click(); else await nextScreen(p); await p.waitForTimeout(400); }
+    for (let i = 0; i < 40 && !(await p.locator('#field:visible').count()); i++) { await nextScreen(p); await p.waitForTimeout(400); }
     assert.ok(await p.locator('#field').isVisible(), 'positive control: an answer box appeared');
     assert.ok(await p.locator('#mic').isVisible(), 'the mic button shows where the browser can take dictation');
     await p.click('#mic'); await p.waitForTimeout(400);
