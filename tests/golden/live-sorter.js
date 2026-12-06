@@ -3,6 +3,7 @@
 // what ships: the prompt, the model, the server-side validation and the retry.
 //   SORTER_URL  base URL of a running build (default http://localhost:3000)
 //   BYPASS      Vercel Protection Bypass for Automation secret, for previews
+//   ROI_ADMIN_SECRET  the sorter answers only inside a run (spend limits, Dec 6); the admin header lets the golden run through
 //   GOLDEN_OUT  optional file: each answer and what came back, for the report
 // A "fallback" from the route counts as returning nothing, so it fails G3
 // honestly rather than being hidden.
@@ -19,6 +20,7 @@ module.exports = async (conversation, answer) => {
   try {
     const headers = { 'content-type': 'application/json' };
     if (process.env.BYPASS) headers['x-vercel-protection-bypass'] = process.env.BYPASS;
+    if (process.env.ROI_ADMIN_SECRET) headers['x-admin-secret'] = process.env.ROI_ADMIN_SECRET;
     const res = await fetch(BASE + '/api/sort', { method: 'POST', headers, body: JSON.stringify({ topic, answer }) });
     const body = res.ok ? await res.json() : { result: 'http_' + res.status };
     const got = body.result === 'ask' ? 'ask' : body.result === 'barriers' ? body.barriers : [];

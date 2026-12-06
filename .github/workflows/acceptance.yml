@@ -75,6 +75,7 @@ jobs:
         env:
           ROI_SORTER: tests/golden/live-sorter.js
           SORTER_URL: ${{ steps.target.outputs.url }}
+          ROI_ADMIN_SECRET: ${{ secrets.ADMIN_SECRET }}
           BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
           GOLDEN_OUT: golden-out.json
       - name: Golden report (score and every miss, as annotations)

@@ -1,0 +1,33 @@
+// Spend limits (Dec 6). Sliding-window counters over a small store:
+// count(bucket, key, sinceIso) and add(bucket, key, atIso). Pure logic, so the
+// rule tests run it against memory and the app runs it against Supabase.
+
+/** The sorter: each call is a Claude call. */
+export const sortRules = ({ run, visitor }) => [
+  { key: "run:" + run, limit: 40, windowMin: 1440 },        // one run never needs more than a handful
+  ...(visitor ? [{ key: "visitor:" + visitor, limit: 200, windowMin: 60 }] : []),
+  { key: "all", limit: 3000, windowMin: 1440 },              // a daily ceiling for the whole app
+];
+/** The map email: one per run already; this is the daily ceiling. */
+export const emailRules = () => [{ key: "all", limit: 500, windowMin: 1440 }];
+/** The waitlist: stops a script filling it. */
+export const waitlistRules = (visitor) => (visitor ? [{ key: "visitor:" + visitor, limit: 5, windowMin: 60 }] : []);
+
+/** Allow and count one call, or refuse it (and count nothing). */
+export async function take(store, bucket, rules, now = Date.now()) {
+  for (const r of rules) {
+    const since = new Date(now - r.windowMin * 60 * 1000).toISOString();
+    if ((await store.count(bucket, r.key, since)) >= r.limit) return { ok: false, key: r.key };
+  }
+  const at = new Date(now).toISOString();
+  for (const r of rules) await store.add(bucket, r.key, at);
+  return { ok: true };
+}
+
+export function memoryCounter() {
+  const rows = [];
+  return {
+    async count(bucket, key, since) { return rows.filter((x) => x.bucket === bucket && x.key === key && x.at >= since).length; },
+    async add(bucket, key, at) { rows.push({ bucket, key, at }); },
+  };
+}
