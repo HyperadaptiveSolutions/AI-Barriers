@@ -84,6 +84,14 @@ Melissa's tweak round (Dec 6, 2026):
 - K4 The map downloads as a branded PDF, and "What clears it" links to the offering.
 - K5 The model can be downloaded with its CC BY credit, and progress shows through the diagnostic.
 
+Admin panel (Dec 6, 2026):
+- L1 Without the password, /admin shows only the sign-in, and the admin lists refuse.
+- L2 A wrong password shows an error and the page stays locked.
+- L3 Signed in, issuing codes shows the new links, and the list shows them unused with the note.
+- L4 A finished run shows in leads, with who invited them.
+- L5 The admin secret never reaches the browser; the sign-in cookie is httpOnly; signing out locks the page.
+- L6 Five wrong passwords in 15 minutes lock that visitor out (rules test).
+
 ## Open decisions that change the tests
 - Voice provider for the live site.
 - Map before or after the email ask.

@@ -126,11 +126,19 @@ export async function joinWaitlist(store, email, now = Date.now()) {
 }
 
 /** Melissa's first batch: codes with no owner. issuedAt lets a test make an old code. */
-export async function issueCodes(store, count, now = Date.now(), rand) {
+export const NOTE_MAX = 80;
+/** A note on a code Melissa issues (admin panel): trimmed, 80 characters at most, blank means none. */
+export function cleanNote(v) {
+  if (typeof v !== "string") return null;
+  const t = v.replace(/\s+/g, " ").trim().slice(0, NOTE_MAX);
+  return t || null;
+}
+export async function issueCodes(store, count, now = Date.now(), rand, note = null) {
   const n = Number.isInteger(count) && count >= 1 && count <= 200 ? count : 0;
   if (!n) return { ok: false, reason: "count" };
+  const nt = cleanNote(note);
   for (let attempt = 0; attempt < 3; attempt++) {
-    const invites = freshInvites(null, now, n, rand);
+    const invites = freshInvites(null, now, n, rand).map((i) => (nt ? { ...i, note: nt } : i));
     if ((await store.insertInvites(invites)) === "ok") return { ok: true, codes: invites.map((i) => i.code) };
   }
   return { ok: false, reason: "busy" };

@@ -30,7 +30,7 @@ async function api(pathname, { body, admin = false, cookie } = {}) {
   return { status: res.status, json, cookie: set.map(c => c.split(';')[0]).join('; ') || cookie };
 }
 async function freshCode(issuedAt) {
-  const r = await api('/api/admin/invites', { admin: true, body: issuedAt ? { count: 1, issuedAt: new Date(issuedAt).toISOString() } : { count: 1 } });
+  const r = await api('/api/admin/invites', { admin: true, body: issuedAt ? { count: 1, note: 'ci', issuedAt: new Date(issuedAt).toISOString() } : { count: 1, note: 'ci' } }); // 'ci' lets the admin panel hide test codes
   assert.equal(r.status, 200, 'admin issue failed: ' + JSON.stringify(r.json)); return r.json.codes[0];
 }
 
@@ -509,5 +509,81 @@ test('K5 the model can be downloaded, with its CC BY credit, and progress shows 
     assert.ok(steps.length > 0, 'positive control: progress was visible'); assert.match(steps[0], /^Step 1 of \d+$/);
     assert.ok(await driveTo(p, async () => (await p.locator('#f_inv').count()) > 0, 150));
     const t = await p.locator('#prog .t').innerText(), [, i, n] = t.match(/Step (\d+) of (\d+)/); assert.equal(i, n, 'the email screen is the last step: ' + t);
+  } finally { await b.close(); }
+});
+
+// ---------- L. The admin panel (Dec 6). Written before the page. ----------
+const adminUrl = () => { const u = new URL(pageUrl); u.pathname = '/admin'; return u.toString(); };
+async function adminPage() {
+  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } }); const p = await ctx.newPage();
+  await p.goto(adminUrl()); await p.waitForSelector('#adm-pw, .adm-top', { timeout: 20000 }); return { b, ctx, p };
+}
+async function signInAs(p, pw) { await p.fill('#adm-pw', pw); await p.click('.signin button[type=submit]'); await p.waitForTimeout(1200); }
+const adminLive = process.env.ROI_URL && process.env.ROI_ADMIN_SECRET ? false : 'needs a live build (ROI_URL) with ROI_ADMIN_SECRET';
+test('L1 without the password, /admin shows only the sign-in, and the lists refuse', { skip: adminLive }, async () => {
+  const { b, p } = await adminPage();
+  try {
+    assert.ok(await p.locator('#adm-pw').isVisible(), 'positive control: the sign-in shows');
+    assert.equal(await p.locator('#adm-codes, #adm-leads, #adm-partners, .adm-top').count(), 0, 'no panel before sign-in');
+    for (const path of ['/api/admin/codes', '/api/admin/leads']) assert.equal((await api(path)).status, 403, path);
+  } finally { await b.close(); }
+});
+test('L2 a wrong password shows an error and the page stays locked', { skip: adminLive }, async () => {
+  const { b, p } = await adminPage();
+  try {
+    await signInAs(p, 'not-the-password-' + Date.now());
+    assert.match(await p.locator('.signin .err').innerText(), /isn't right|Locked/);
+    assert.equal(await p.locator('.adm-top').count(), 0, 'still locked');
+    assert.equal((await api('/api/admin/login', { body: { password: 'nope' } })).status, 401);
+  } finally { await b.close(); }
+});
+test('L3 signed in, issuing codes shows the new links, and the codes list shows them unused with the note', { skip: adminLive }, async () => {
+  const { b, p } = await adminPage();
+  try {
+    await signInAs(p, process.env.ROI_ADMIN_SECRET);
+    assert.ok(await p.locator('.adm-top').isVisible(), 'signed in');
+    const note = 'ci L3 ' + Date.now();
+    await p.fill('#adm-count', '2'); await p.fill('#adm-note', note); await p.click('form.form button.primary');
+    await p.locator('.issued').waitFor({ timeout: 15000 });
+    const links = await p.locator('.issued .links li').allInnerTexts();
+    assert.equal(links.length, 2, 'two links'); for (const l of links) assert.match(l, /\?invite=[A-Z0-9]{6}$/);
+    const code = links[0].split('=').pop();
+    await p.uncheck('.hide input'); // the note starts with ci, so it counts as test data
+    const row = p.locator('#adm-codes tr', { hasText: code }); await row.waitFor({ timeout: 15000 });
+    assert.match(await row.innerText(), /Unused/); assert.ok((await row.innerText()).includes(note));
+    assert.equal((await api('/api/admin/invites?code=' + code, { admin: true })).json.invite.note, note, 'the note is stored');
+    await p.check('.hide input'); assert.equal(await p.locator('#adm-codes tr', { hasText: code }).count(), 0, 'hide test data hides it');
+  } finally { await b.close(); }
+});
+test('L4 a finished run shows in leads, with who invited them', { skip: adminLive }, async () => {
+  const stamp = Date.now(), a = await apiRun(await freshCode(), { firstName: 'Ines', email: `l4a-${stamp}@example.com` }); assert.equal(a.json.ok, true);
+  const s = await api('/api/invite/start', { body: { code: a.json.codes[0] } }); assert.equal(s.json.ok, true);
+  const r = await api('/api/invite/redeem', { body: { firstName: 'Lena', email: `l4b-${stamp}@example.com` }, cookie: s.cookie }); assert.equal(r.json.ok, true);
+  const lead = await api('/api/lead', { cookie: r.cookie, body: { first: 'Lena', last: 'Park', org: 'Northwind', email: `l4b-${stamp}@example.com`, barriers: ['governance', 'literacy'], startWith: 'AI Councils', firstMove: 'AI Councils: approvals take six weeks', mapText: 'map' } });
+  assert.equal(lead.json.ok, true, 'lead stored: ' + JSON.stringify(lead.json));
+  const { b, p } = await adminPage();
+  try {
+    await signInAs(p, process.env.ROI_ADMIN_SECRET); await p.click('nav button:has-text("Leads")');
+    await p.fill('#adm-q', `l4b-${stamp}`);
+    assert.equal(await p.locator('#adm-leads tr', { hasText: `l4b-${stamp}` }).count(), 0, 'example.com leads are hidden as test data');
+    await p.uncheck('.hide input');
+    const row = p.locator('#adm-leads tr', { hasText: `l4b-${stamp}` }); await row.waitFor({ timeout: 15000 });
+    const t = await row.innerText();
+    for (const want of ['Lena Park', 'Northwind', 'Governance, Literacy', 'AI Councils', 'approvals take six weeks', `l4a-${stamp}@example.com`]) assert.ok(t.includes(want), 'missing ' + want + ' in ' + t);
+  } finally { await b.close(); }
+});
+test('L5 the admin secret never reaches the browser, and the sign-in cookie is httpOnly', { skip: adminLive }, async () => {
+  const { b, ctx, p } = await adminPage(); const bodies = [];
+  p.on('response', async (res) => { const ct = res.headers()['content-type'] || ''; if (/javascript|html|json/.test(ct)) bodies.push(await res.text().catch(() => '')); });
+  try {
+    await p.reload(); await p.waitForSelector('#adm-pw'); await signInAs(p, process.env.ROI_ADMIN_SECRET);
+    assert.ok(await p.locator('.adm-top').isVisible(), 'positive control: signed in'); await p.waitForTimeout(800);
+    assert.ok(bodies.length > 3, 'positive control: responses were read');
+    assert.ok(!bodies.some((x) => x.includes(process.env.ROI_ADMIN_SECRET)), 'the secret appeared in a response');
+    const ck = (await ctx.cookies()).find((c) => c.name === 'roi_admin');
+    assert.ok(ck, 'the sign-in cookie is set'); assert.equal(ck.httpOnly, true); assert.equal(ck.sameSite, 'Strict');
+    assert.ok(!(await p.evaluate(() => document.cookie)).includes('roi_admin'), 'scripts cannot read it');
+    await p.click('.adm-top .link'); await p.waitForSelector('#adm-pw');
+    assert.equal(await p.evaluate(() => fetch('/api/admin/codes').then((r) => r.status)), 403, 'signed out means locked');
   } finally { await b.close(); }
 });

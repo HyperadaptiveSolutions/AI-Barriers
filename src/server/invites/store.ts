@@ -37,6 +37,9 @@ function supabaseStore(): InviteStore {
     },
     async addWaitlist(row) { await one(db().from("waitlist").insert(row)); },
     listOwned: (owner) => one(db().from("invites").select("*").eq("owner", owner).order("code")),
+    listRecent: (limit) => one(db().from("invites").select("*").order("issued_at", { ascending: false }).limit(limit)),
+    listPartners: () => one(db().from("partners").select("*").order("created_at", { ascending: false })),
+    peopleByIds: async (ids) => (ids.length ? one(db().from("people").select("*").in("id", ids)) : []),
     async countFailures(visitor, since) {
       const { count, error } = await db().from("start_failures").select("*", { count: "exact", head: true }).eq("visitor", visitor).gte("at", since);
       if (error) throw new Error(error.message);
@@ -52,6 +55,10 @@ export function store(): InviteStore {
     if (!g.__inviteMemory) {
       const m = memoryStore() as unknown as InviteStore & { _dump: () => { invites: Map<string, Record<string, unknown>> } };
       m.listOwned = async (owner) => [...m._dump().invites.values()].filter((i) => i.owner === owner) as never;
+      const d = m._dump() as unknown as { invites: Map<string, Record<string, string>>; partners: Map<string, unknown>; people: Map<string, unknown> };
+      m.listRecent = async (limit) => [...d.invites.values()].sort((a, b) => (a.issued_at < b.issued_at ? 1 : -1)).slice(0, limit) as never;
+      m.listPartners = async () => [...d.partners.values()].reverse() as never;
+      m.peopleByIds = async (ids) => ids.map((id) => d.people.get(id)).filter(Boolean) as never;
       g.__inviteMemory = m;
     }
     return g.__inviteMemory;

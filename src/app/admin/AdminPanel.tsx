@@ -1,0 +1,217 @@
+"use client";
+// The admin panel (Dec 6): Melissa issues codes, adds partners, issues partner batches and reads leads.
+// Every call goes through the admin routes; the browser only ever holds the httpOnly sign-in cookie.
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toCsv } from "@/admin/csv.mjs";
+
+type Who = { first_name: string; email: string } | null;
+type Code = { code: string; issued_at: string; expires_at: string; note: string | null; dev: boolean; status: "used" | "unused" | "expired"; spent_at: string | null; used_by: Who; from: Who; partner: string | null; hop: number | null; session: string | null };
+type Partner = { slug: string; name: string; created_at: string };
+type Lead = { created_at: string; first_name: string; last_name: string; org: string; email: string; barriers: string[]; start_with: string; first_move: string; partner: string | null; invited_by: Who; code: string | null; email_status: string };
+
+const BARRIER: Record<string, string> = { governance: "Governance", connectivity: "Connectivity", coordination: "Coordination", literacy: "Literacy", process: "Process reinvention" };
+const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "");
+const isTestEmail = (e?: string | null) => !!e && /@(example\.com|resend\.dev)$/i.test(e);
+const isTestPartner = (p?: string | null) => !!p && p.startsWith("ci-");
+const testCode = (c: Code) => c.dev || /^ci\b/i.test(c.note || "") || isTestPartner(c.partner) || isTestEmail(c.used_by?.email) || isTestEmail(c.from?.email);
+const testLead = (l: Lead) => isTestEmail(l.email) || isTestPartner(l.partner);
+
+async function call(url: string, init?: RequestInit & { json?: unknown }) {
+  const r = await fetch(url, { ...init, credentials: "same-origin", headers: { "content-type": "application/json" }, body: init?.json !== undefined ? JSON.stringify(init.json) : undefined });
+  const j = await r.json().catch(() => ({}));
+  return { status: r.status, j };
+}
+function download(name: string, text: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const linkOf = (code: string) => (typeof location === "undefined" ? "" : location.origin + "/?invite=" + code);
+
+export default function AdminPanel() {
+  const [state, setState] = useState<"checking" | "out" | "in">("checking");
+  const [tab, setTab] = useState<"codes" | "partners" | "leads">("codes");
+  const [codes, setCodes] = useState<Code[]>([]);
+  const [partners, setPartners] = useState<Partner[]>([]);
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [hideTest, setHideTest] = useState(true);
+
+  const load = useCallback(async () => {
+    const [c, l] = await Promise.all([call("/api/admin/codes"), call("/api/admin/leads")]);
+    if (c.status === 403 || l.status === 403) { setState("out"); return; }
+    setCodes(c.j.codes || []); setPartners(c.j.partners || []); setLeads(l.j.leads || []); setState("in");
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  if (state === "checking") return <main className="adm"><p className="muted">Loading…</p></main>;
+  if (state === "out") return <SignIn onIn={load} />;
+  return (
+    <main className="adm">
+      <header className="adm-top">
+        <h1>Admin</h1>
+        <nav role="tablist">
+          {(["codes", "partners", "leads"] as const).map((t) => (
+            <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t === "codes" ? "Codes" : t === "partners" ? "Partners" : "Leads"}</button>
+          ))}
+        </nav>
+        <label className="hide"><input type="checkbox" checked={hideTest} onChange={(e) => setHideTest(e.target.checked)} /> Hide test data</label>
+        <button className="link" onClick={async () => { await call("/api/admin/logout", { method: "POST", json: {} }); setState("out"); }}>Sign out</button>
+      </header>
+      {tab === "codes" && <Codes codes={hideTest ? codes.filter((c) => !testCode(c)) : codes} reload={load} />}
+      {tab === "partners" && <Partners partners={hideTest ? partners.filter((p) => !isTestPartner(p.slug)) : partners} codes={codes} reload={load} />}
+      {tab === "leads" && <Leads leads={hideTest ? leads.filter((l) => !testLead(l)) : leads} />}
+    </main>
+  );
+}
+
+function SignIn({ onIn }: { onIn: () => void }) {
+  const [pw, setPw] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+  const go = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setErr("");
+    const r = await call("/api/admin/login", { method: "POST", json: { password: pw } });
+    setBusy(false);
+    if (r.status === 200) { setPw(""); onIn(); return; }
+    setErr(r.status === 429 ? "Too many wrong tries. Locked for 15 minutes." : "That password isn't right.");
+  };
+  return (
+    <main className="adm adm-in">
+      <form className="card signin" onSubmit={go}>
+        <h1>Admin</h1>
+        <label htmlFor="adm-pw">Password</label>
+        <input id="adm-pw" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus />
+        <p className="err" role="alert">{err}</p>
+        <button className="primary" type="submit" disabled={busy || !pw}>Sign in</button>
+      </form>
+    </main>
+  );
+}
+
+function Issued({ codes, note }: { codes: string[]; note: string }) {
+  const links = codes.map(linkOf).join("\n");
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="card issued" aria-live="polite">
+      <h3>{codes.length === 1 ? "1 new code" : `${codes.length} new codes`}{note ? `: ${note}` : ""}</h3>
+      <ul className="links">{codes.map((c) => <li key={c}><code>{linkOf(c)}</code></li>)}</ul>
+      <div className="row">
+        <button onClick={async () => { await navigator.clipboard.writeText(links).catch(() => {}); setCopied(true); }}>{copied ? "Copied" : "Copy all links"}</button>
+        <button onClick={() => download("codes.csv", toCsv(["code", "link", "note"], codes.map((c) => [c, linkOf(c), note])))}>Download CSV</button>
+      </div>
+      <p className="muted">Each link works once and expires in 14 days.</p>
+    </div>
+  );
+}
+
+function Codes({ codes, reload }: { codes: Code[]; reload: () => void }) {
+  const [count, setCount] = useState(5), [note, setNote] = useState(""), [err, setErr] = useState("");
+  const [issued, setIssued] = useState<{ codes: string[]; note: string } | null>(null);
+  const issue = async (e: React.FormEvent) => {
+    e.preventDefault(); setErr("");
+    const r = await call("/api/admin/invites", { method: "POST", json: { count, note } });
+    if (r.status !== 200) { setErr("Couldn't issue codes. Try a number from 1 to 50."); return; }
+    setIssued({ codes: r.j.codes, note: note.trim() }); setNote(""); reload();
+  };
+  return (
+    <section>
+      <form className="card form" onSubmit={issue}>
+        <h2>Issue codes</h2>
+        <div className="row">
+          <label>How many <input id="adm-count" type="number" min={1} max={50} value={count} onChange={(e) => setCount(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} /></label>
+          <label className="grow">Note (only you see it) <input id="adm-note" type="text" maxLength={80} placeholder="Board dinner Jan 8" value={note} onChange={(e) => setNote(e.target.value)} /></label>
+          <button className="primary" type="submit">Issue</button>
+        </div>
+        <p className="err" role="alert">{err}</p>
+      </form>
+      {issued && <Issued codes={issued.codes} note={issued.note} />}
+      <Table
+        id="adm-codes"
+        empty="No codes yet."
+        head={["Code", "Status", "Issued", "Note", "From", "Used by", "Partner"]}
+        rows={codes.map((c) => [
+          <code key="c">{c.code}</code>, <span key="s" className={"pill " + c.status}>{c.status === "used" ? "Used" : c.status === "expired" ? "Expired" : "Unused"}</span>,
+          day(c.issued_at), c.note || "", c.from ? `${c.from.first_name} (${c.from.email})` : "You",
+          c.used_by ? `${c.used_by.first_name} (${c.used_by.email}), ${day(c.spent_at)}` : "", c.partner ? `${c.partner}${c.session ? ", " + c.session : ""}${c.hop ? " (their invite)" : ""}` : "",
+        ])}
+        csv={() => download("all-codes.csv", toCsv(["code", "status", "issued", "expires", "note", "from", "used by", "used on", "partner", "session", "hop"], codes.map((c) => [c.code, c.status, c.issued_at, c.expires_at, c.note, c.from?.email, c.used_by?.email, c.spent_at, c.partner, c.session, c.hop])))}
+      />
+    </section>
+  );
+}
+
+function Partners({ partners, codes, reload }: { partners: Partner[]; codes: Code[]; reload: () => void }) {
+  const [slug, setSlug] = useState(""), [name, setName] = useState(""), [err, setErr] = useState("");
+  const [bp, setBp] = useState(""), [session, setSession] = useState(""), [count, setCount] = useState(8), [berr, setBerr] = useState("");
+  const [issued, setIssued] = useState<{ codes: string[]; note: string } | null>(null);
+  const add = async (e: React.FormEvent) => {
+    e.preventDefault(); setErr("");
+    const r = await call("/api/admin/partners", { method: "POST", json: { slug: slug.trim().toLowerCase(), name: name.trim() } });
+    if (r.status === 409) return setErr("That short name is taken.");
+    if (r.status !== 200) return setErr("Short name: lowercase letters, numbers and hyphens, 2 to 40 long. Name: required.");
+    setBp(slug.trim().toLowerCase()); setSlug(""); setName(""); reload();
+  };
+  const batch = async (e: React.FormEvent) => {
+    e.preventDefault(); setBerr("");
+    const r = await call("/api/admin/partner-batch", { method: "POST", json: { partner: bp, session: session.trim(), count } });
+    if (r.status !== 200) return setBerr("Pick a partner, name the session, and ask for 1 to 12 codes.");
+    setIssued({ codes: r.j.codes, note: `${bp}, ${session.trim()}` }); setSession(""); reload();
+  };
+  const used = (s: string) => codes.filter((c) => c.partner === s && c.status === "used").length;
+  return (
+    <section>
+      <div className="two">
+        <form className="card form" onSubmit={add}>
+          <h2>Add a partner</h2>
+          <label>Name <input id="adm-pname" value={name} onChange={(e) => setName(e.target.value)} placeholder="Acme Advisory" /></label>
+          <label>Short name (in your records only) <input id="adm-pslug" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="acme" /></label>
+          <p className="err" role="alert">{err}</p>
+          <button className="primary" type="submit">Add partner</button>
+        </form>
+        <form className="card form" onSubmit={batch}>
+          <h2>Codes for a partner session</h2>
+          <label>Partner <select id="adm-bpartner" value={bp} onChange={(e) => setBp(e.target.value)}><option value="">Choose a partner</option>{partners.map((p) => <option key={p.slug} value={p.slug}>{p.name}</option>)}</select></label>
+          <label>Session <input id="adm-bsession" maxLength={80} value={session} onChange={(e) => setSession(e.target.value)} placeholder="Jan 14 leadership offsite" /></label>
+          <label>How many (1 to 12) <input id="adm-bcount" type="number" min={1} max={12} value={count} onChange={(e) => setCount(Math.max(1, Math.min(12, Number(e.target.value) || 1)))} /></label>
+          <p className="err" role="alert">{berr}</p>
+          <button className="primary" type="submit">Issue batch</button>
+        </form>
+      </div>
+      {issued && <Issued codes={issued.codes} note={issued.note} />}
+      <Table id="adm-partners" empty="No partners yet." head={["Partner", "Short name", "Added", "Runs finished on their codes"]} rows={partners.map((p) => [p.name, p.slug, day(p.created_at), String(used(p.slug))])} />
+    </section>
+  );
+}
+
+function Leads({ leads }: { leads: Lead[] }) {
+  const [q, setQ] = useState("");
+  const shown = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return t ? leads.filter((l) => [l.first_name, l.last_name, l.org, l.email, l.partner, l.invited_by?.email].some((v) => (v || "").toLowerCase().includes(t))) : leads;
+  }, [q, leads]);
+  return (
+    <section>
+      <div className="row search"><input id="adm-q" type="search" placeholder="Search name, company or email" value={q} onChange={(e) => setQ(e.target.value)} /><span className="muted">{shown.length} of {leads.length}</span></div>
+      <Table
+        id="adm-leads"
+        empty="No leads yet."
+        head={["Date", "Name", "Company", "Email", "Barriers hit", "Start with", "First move", "Came from", "Map email"]}
+        rows={shown.map((l) => [
+          day(l.created_at), `${l.first_name} ${l.last_name}`.trim(), l.org, l.email, l.barriers.map((b) => BARRIER[b] || b).join(", "), l.start_with, l.first_move,
+          l.partner ? `Partner: ${l.partner}` : l.invited_by ? `${l.invited_by.first_name} (${l.invited_by.email})` : "Your code", l.email_status,
+        ])}
+        csv={() => download("leads.csv", toCsv(["date", "first name", "last name", "company", "email", "barriers", "start with", "first move", "partner", "invited by", "code", "map email"], shown.map((l) => [l.created_at, l.first_name, l.last_name, l.org, l.email, l.barriers, l.start_with, l.first_move, l.partner, l.invited_by?.email, l.code, l.email_status])))}
+      />
+    </section>
+  );
+}
+
+function Table({ id, head, rows, empty, csv }: { id: string; head: string[]; rows: React.ReactNode[][]; empty: string; csv?: () => void }) {
+  return (
+    <div className="card tbl">
+      {csv && <div className="row end"><button onClick={csv}>Download CSV</button></div>}
+      {rows.length === 0 ? <p className="muted">{empty}</p> : (
+        <div className="scroll"><table id={id}><thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+          <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table></div>
+      )}
+    </div>
+  );
+}

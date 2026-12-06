@@ -8,6 +8,8 @@ export interface LeadStore {
   insert(row: Lead & { run_id: string; person_id: string | null; source_partner: string | null }): Promise<LeadRow | "duplicate">;
   setEmail(id: string, emailId: string | null, error: string | null): Promise<void>;
   latestFor(email: string): Promise<LeadRow | null>;
+  /** Admin panel: the newest leads. */
+  listRecent(limit: number): Promise<LeadRow[]>;
 }
 
 function supabaseLeads(): LeadStore {
@@ -28,6 +30,11 @@ function supabaseLeads(): LeadStore {
       if (error) throw new Error(error.message);
       return (data as LeadRow) || null;
     },
+    async listRecent(limit) {
+      const { data, error } = await db().from("leads").select("*").order("created_at", { ascending: false }).limit(limit);
+      if (error) throw new Error(error.message);
+      return (data as LeadRow[]) || [];
+    },
   };
 }
 
@@ -41,6 +48,7 @@ function memoryLeads(): LeadStore {
     },
     async setEmail(id, emailId, err) { const r = rows.find((x) => x.id === id); if (r) { r.email_id = emailId; r.email_error = err; } },
     async latestFor(email) { return [...rows].reverse().find((r) => r.email.toLowerCase() === email.toLowerCase()) || null; },
+    async listRecent(limit) { return [...rows].reverse().slice(0, limit); },
   };
 }
 

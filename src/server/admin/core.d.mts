@@ -1,0 +1,10 @@
+export const ADMIN_COOKIE: string;
+export const ADMIN_HOURS: number;
+export const LOCK: { failures: number; windowMin: number };
+export function makeAdminToken(sessionSecret: string, adminSecret: string, now?: number): string;
+export function readAdminToken(sessionSecret: string, adminSecret: string, token: unknown, now?: number): boolean;
+export function cookieFromHeader(header: string | null, name?: string): string | null;
+export function adminCookie(token: string, secure: boolean): string;
+export function clearAdminCookie(secure: boolean): string;
+type Counter = { count(bucket: string, key: string, since: string): Promise<number>; add(bucket: string, key: string, at: string): Promise<void> };
+export function signIn(store: Counter, a: { visitor: string | null; password: unknown; adminSecret: string }, now?: number): Promise<{ ok: true } | { ok: false; reason: "locked" | "wrong" }>;

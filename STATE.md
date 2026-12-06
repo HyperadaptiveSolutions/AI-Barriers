@@ -2,6 +2,13 @@
 
 Read this at the start of every session. Update it before you finish.
 
+## December 6, 2026 (night): admin panel (branch claude/project-thread-1itj41)
+- /admin: sign in with ADMIN_SECRET (POST /api/admin/login), 8-hour httpOnly SameSite=Strict cookie signed with SESSION_SECRET + ADMIN_SECRET; 5 wrong tries in 15 minutes lock that visitor (rate_events bucket admin-login). isAdmin accepts the header or the cookie.
+- Codes tab: issue 1 to 50 with a note (new column invites.note, migration 20261206000005_invite_note.sql APPLIED to Supabase), copy links, CSV; list of the newest 500 codes with status, note, from, used by, partner (GET /api/admin/codes).
+- Partners tab: add a partner, issue a session batch (existing routes). Leads tab: newest 500 with invited-by, search, CSV (GET /api/admin/leads with no email).
+- "Hide test data" (on by default) hides dev codes, notes starting "ci" (the test driver now tags its codes), ci-* partners, example.com and resend.dev emails.
+- Tests: L1 to L5 (acceptance), L6 lockout + token + CSV formula guard (tests/rules/admin.test.js). Labels are Claude's draft (internal page).
+
 ## December 6, 2026 (late): voice speed on production (branch claude/project-thread-1itj41)
 - Production J1 missed 1 s twice. Logs showed the cost was the storage lookup plus spend check (270 to 960 ms per line, functions in pdx1/cle1, storage in us-west-2).
 - Fix: an in-memory index of recorded keys (refreshed every 5 min). A recorded line now 303-redirects to GET /api/voice/<voice>/<model>/<sha256>.mp3, cached at the edge for a year (content-addressed, so it never goes stale); no spend check for recordings. A live line skips the storage lookup and keeps the spend check before ElevenLabs.
