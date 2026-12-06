@@ -518,7 +518,11 @@ async function adminPage() {
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } }); const p = await ctx.newPage();
   await p.goto(adminUrl()); await p.waitForSelector('#adm-pw, .adm-top', { timeout: 20000 }); return { b, ctx, p };
 }
-async function signInAs(p, pw) { await p.fill('#adm-pw', pw); await p.click('.signin button[type=submit]'); await p.waitForTimeout(1200); }
+// Wait for the outcome (the panel, or an error), not a fixed time: the live server loads the lists after sign-in.
+async function signInAs(p, pw) {
+  await p.fill('#adm-pw', pw); await p.click('.signin button[type=submit]');
+  await p.waitForFunction(() => document.querySelector('.adm-top') || (document.querySelector('.signin .err') || {}).textContent, null, { timeout: 20000 }).catch(() => {});
+}
 const adminLive = process.env.ROI_URL && process.env.ROI_ADMIN_SECRET ? false : 'needs a live build (ROI_URL) with ROI_ADMIN_SECRET';
 test('L1 without the password, /admin shows only the sign-in, and the lists refuse', { skip: adminLive }, async () => {
   const { b, p } = await adminPage();
