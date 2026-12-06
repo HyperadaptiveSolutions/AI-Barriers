@@ -53,6 +53,10 @@ export const env = {
   get allowBackdating(): boolean {
     return process.env.VERCEL_ENV !== "production";
   },
+  /** Melissa's reusable developer code works on previews and local runs, never in production. */
+  get allowDevCode(): boolean {
+    return process.env.VERCEL_ENV !== "production";
+  },
   /** The sorter's only credential (phase 2). Checked at build by check-required-env. */
   get anthropicApiKey(): string {
     return required("ANTHROPIC_API_KEY");

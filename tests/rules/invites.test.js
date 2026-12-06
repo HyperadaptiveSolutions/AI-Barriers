@@ -116,3 +116,29 @@ test("guessing is limited: 20 refused codes from one visitor in 15 minutes locks
   assert.equal((await C.guardedStart(s, good, "v2", T0 + 100)).ok, true, "positive control: another visitor is not affected");
   assert.equal((await C.guardedStart(s, good, "v1", T0 + 16 * 60 * 1000)).ok, true, "the lock lifts after the window");
 });
+
+// Melissa asked for one reusable developer code for testing (Dec 6). It works for any number of runs,
+// never expires, and only where dev codes are allowed (previews and local, never production).
+const devInvite = (code) => ({ code, owner: null, issued_at: new Date(T0).toISOString(), expires_at: "2099-12-31T00:00:00.000Z", spent_at: null, spent_by: null, dev: true });
+test("the developer code works for run after run and is never spent", async () => {
+  const s = M.memoryStore(); await s.insertInvites([devInvite("DEVQ7M")]);
+  for (let i = 0; i < 3; i++) {
+    const r = await C.startRun(s, "devq7m", T0 + i * 40 * DAY, { allowDev: true }); assert.equal(r.ok, true, "start " + i);
+    const f = await C.completeRun(s, { runId: r.runId, code: "DEVQ7M", firstName: "Dana", email: "dana@example.com" }, T0 + i * 40 * DAY, undefined, { allowDev: true });
+    assert.equal(f.ok, true, "finish " + i); assert.equal(f.codes.length, 2, "each run still issues two codes");
+  }
+  assert.equal((await s.getInvite("DEVQ7M")).spent_at, null);
+});
+test("the developer code is refused where dev codes are off (production)", async () => {
+  const s = M.memoryStore(); await s.insertInvites([devInvite("DEVQ7M")]);
+  assert.equal((await C.startRun(s, "DEVQ7M", T0, { allowDev: true })).ok, true, "positive control: it works where allowed");
+  assert.deepEqual(await C.startRun(s, "DEVQ7M", T0), { ok: false, reason: "unknown" });
+  const f = await C.completeRun(s, { runId: null, code: "DEVQ7M", firstName: "Dana", email: "dana@example.com" }, T0);
+  assert.deepEqual(f, { ok: false, reason: "unknown" });
+});
+test("an ordinary code is still spent after one run, even where dev codes are on", async () => {
+  const s = M.memoryStore(); const code = await seed(s);
+  const r = await C.startRun(s, code, T0, { allowDev: true }); assert.equal(r.ok, true);
+  assert.equal((await C.completeRun(s, { runId: r.runId, code, firstName: "Dana", email: "dana@example.com" }, T0, undefined, { allowDev: true })).ok, true);
+  assert.deepEqual(await C.startRun(s, code, T0, { allowDev: true }), { ok: false, reason: "spent" });
+});

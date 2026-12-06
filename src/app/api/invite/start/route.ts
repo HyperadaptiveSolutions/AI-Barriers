@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   // The visitor is a keyed hash of their IP: enough to count guesses, never the address itself.
   const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
   const visitor = ip ? createHmac("sha256", env.sessionSecret).update("ip:" + ip).digest("base64url").slice(0, 32) : null;
-  const r = await guardedStart(store(), b?.code, visitor);
+  const r = await guardedStart(store(), b?.code, visitor, Date.now(), { allowDev: env.allowDevCode });
   if (!r.ok) return json(r);
   return json({ ok: true, inviter: r.inviter }, 200, { "set-cookie": sessionCookie({ run: r.runId, code: r.code }) });
 }

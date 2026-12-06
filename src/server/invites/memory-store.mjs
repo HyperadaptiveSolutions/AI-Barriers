@@ -13,9 +13,9 @@ export function memoryStore() {
     },
     async completeRun({ runId, code, now, person, invites: fresh }) {
       const inv = invites.get(code);
-      if (!inv || inv.spent_at) return "spent";
+      if (!inv || (inv.spent_at && !inv.dev)) return "spent";
       if (fresh.some((i) => invites.has(i.code))) return "collision";
-      inv.spent_at = now; inv.spent_by = person.id;
+      if (!inv.dev) { inv.spent_at = now; inv.spent_by = person.id; }
       people.set(person.id, { ...person });
       for (const i of fresh) invites.set(i.code, { ...i });
       const run = runId && runs.get(runId);

@@ -20,8 +20,10 @@ function freshInvites(owner, now, n, rand) {
 }
 
 /** Why a code can't be used, or null if it can. */
-function refusal(inv, now) {
+function refusal(inv, now, opts = {}) {
   if (!inv) return "unknown";
+  // Melissa's developer code (Dec 6): reusable, never expires, refused where dev codes are off.
+  if (inv.dev) return opts.allowDev === true ? null : "unknown";
   if (inv.spent_at) return "spent";
   if (new Date(now).getTime() >= new Date(inv.expires_at).getTime()) return "expired";
   return null;
@@ -35,10 +37,10 @@ export const GUESS_WINDOW_MIN = 15;     // per this many minutes
  * visitor (a hashed IP, never the raw address) in GUESS_WINDOW_MIN minutes,
  * every code is refused, even a good one, until the window passes.
  */
-export async function guardedStart(store, raw, visitor, now = Date.now()) {
+export async function guardedStart(store, raw, visitor, now = Date.now(), opts = {}) {
   const since = new Date(now - GUESS_WINDOW_MIN * 60 * 1000).toISOString();
   if (visitor && (await store.countFailures(visitor, since)) >= GUESS_LIMIT) return { ok: false, reason: "too_many" };
-  const r = await startRun(store, raw, now);
+  const r = await startRun(store, raw, now, opts);
   if (!r.ok && visitor) await store.recordFailure(visitor, new Date(now).toISOString());
   return r;
 }
@@ -48,11 +50,11 @@ export async function guardedStart(store, raw, visitor, now = Date.now()) {
  * an abandoned run leaves it unspent.
  * @returns {Promise<{ok: true, code: string, runId: string, inviter: string|null} | {ok: false, reason: string}>}
  */
-export async function startRun(store, raw, now = Date.now()) {
+export async function startRun(store, raw, now = Date.now(), opts = {}) {
   if (!isWellFormed(raw)) return { ok: false, reason: "invalid" };
   const code = normalizeCode(raw);
   const inv = await store.getInvite(code);
-  const why = refusal(inv, now);
+  const why = refusal(inv, now, opts);
   if (why) return { ok: false, reason: why };
   let inviter = null;
   if (inv.owner) {
@@ -69,7 +71,7 @@ export async function startRun(store, raw, now = Date.now()) {
  * and issues exactly two new codes tied to that person, in one atomic store call.
  * @returns {Promise<{ok: true, personId: string, codes: string[]} | {ok: false, reason: string}>}
  */
-export async function completeRun(store, { runId, code: raw, firstName, email }, now = Date.now(), rand) {
+export async function completeRun(store, { runId, code: raw, firstName, email }, now = Date.now(), rand, opts = {}) {
   const first = typeof firstName === "string" ? firstName.trim().slice(0, 60) : "";
   const mail = typeof email === "string" ? email.trim().slice(0, 200) : "";
   if (!first) return { ok: false, reason: "first_name" };
@@ -77,7 +79,7 @@ export async function completeRun(store, { runId, code: raw, firstName, email },
   if (!isWellFormed(raw)) return { ok: false, reason: "invalid" };
   const code = normalizeCode(raw);
   const inv = await store.getInvite(code);
-  const why = refusal(inv, now);
+  const why = refusal(inv, now, opts);
   if (why) return { ok: false, reason: why };
   const personId = randomUUID();
   const at = new Date(now).toISOString();
