@@ -376,7 +376,13 @@ test('K2 every tick-box screen offers "None of the above", and it clears the oth
   try {
     assert.ok(await driveTo(p, async () => /How did you roll AI out/.test(await say(p))));
     await p.fill('#field', 'Security reviews every request and IT owns it'); await p.press('#field', 'Enter');
-    assert.ok(await driveTo(p, async () => (await p.locator('#controls .btn.chk.none').count()) > 0, 40), 'no "None of the above" on the confirm screen');
+    // The real sorter takes a few seconds and may ask one follow-up; wait for the confirm screen instead of clicking past it.
+    const noneShown = async () => (await p.locator('#controls .btn.chk.none').count()) > 0;
+    for (let i = 0; i < 3 && !(await noneShown()); i++) {
+      await p.waitForFunction(() => document.querySelector('#controls .btn.chk.none') || document.querySelector('#field:not([disabled])') && document.querySelector('#field').offsetParent, null, { timeout: 45000 }).catch(() => {});
+      if (!(await noneShown()) && await p.locator('#field:visible').count()) { await p.fill('#field', 'Two teams built the same tool and nobody knew'); await p.press('#field', 'Enter'); await p.waitForTimeout(800); }
+    }
+    assert.ok(await noneShown(), 'no "None of the above" on the confirm screen');
     const none = p.locator('#controls .btn.chk.none'); assert.match(await none.innerText(), /None of the above/);
     await none.click();
     assert.equal(await p.locator('#controls .btn.chk[aria-checked="true"]:not(.none)').count(), 0, 'None clears every other box');
