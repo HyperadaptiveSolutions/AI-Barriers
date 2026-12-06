@@ -215,12 +215,11 @@ BACK.addEventListener("click", () => {
   });
 });
 /* Phase 4: capture and delivery (I1 to I3). Copy drafted in Melissa's voice, Dec 6. */
-const BOOK_URL = "https://cal.com/melissa.m.reeve/30min";
+const BOOK_URL = "https://cal.com/melissa.m.reeve/roi-map";
 function bookHref() {
   const u = new URL(BOOK_URL), p = (G && G.person) || {}, name = [p.first, p.last].filter(Boolean).join(" ");
   if (name) u.searchParams.set("name", name);
   if (p.email) u.searchParams.set("email", p.email);
-  if (p.org) u.searchParams.set("organization", p.org);
   return u.toString();
 }
 let LEAD_SENT = false;
@@ -230,6 +229,19 @@ function sendLead() {
   const p = G.person || {}, x = startAt();
   postJSON("/api/lead", { first: p.first || "", last: p.last || "", org: p.org || "", email: p.email || "",
     barriers: BKEYS.filter(h => whats(h).length), startWith: x ? x.name : "", firstMove: G.decision || "", mapText: mapText(mapData()) });
+}
+/* Melissa's programs (Dec 6): one link each, titles and labels as on hyperadaptive.solutions/programs. */
+const PROGRAMS = [
+  ["Set direction", "AI North Star Workshop", "https://hyperadaptive.solutions/programs/north-star"],
+  ["Prove it", "Applied AI Workshop", "https://hyperadaptive.solutions/programs/applied-ai-workshop"],
+  ["Spread it", "AI Leads Accelerator", "https://hyperadaptive.solutions/programs/ai-leads-accelerator"],
+  ["Run it", "90-Day Activation Hub", "https://hyperadaptive.solutions/programs/activation-hub"],
+  ["Governance", "Governance Network Workshop", "https://hyperadaptive.solutions/programs/governance-network"],
+  ["Private cohort", "Running Hyperadaptive Organizations", "https://hyperadaptive.solutions/class"]
+];
+function programsPanel() {
+  return el("div", { class: "say2 programs" }, el("h3", { text: "Where should your AI transformation start?" }),
+    el("ul", { class: "how" }, PROGRAMS.map(([k, name, href]) => el("li", {}, k + ": ", el("a", { href, target: "_blank", rel: "noopener", text: name })))));
 }
 function sharePanel() {
   // Carries none of their answers and not their name (R6, H5).
@@ -289,12 +301,12 @@ function patch(text) {
   // 6. The invite panel and the share card, just above the map's buttons.
   const acts = '    el("div", { class: "acts" },\n      DL ? el("button"';
   once(text, acts, "map actions");
-  text = text.replace(acts, '    invitePanel(), sharePanel(),\n' + acts);
+  text = text.replace(acts, '    programsPanel(), invitePanel(), sharePanel(),\n' + acts);
   // 14 to 16: phase 4. The map email is real now, so the prototype notes go, and the booking button arrives.
   rep('caption("", "Where should we send it?", [], "You\'ll also see it on the next screen. Prototype: nothing is sent or stored yet.");',
       'caption("", "Where should we send it?", [], "You\'ll also see it on the next screen.");', "email screen note");
   rep('el("p", { class: "fine", text: "Prototype: nothing was sent or saved. In the web app this map goes to " + (G.person.email || "your inbox") + ", and this is where you book." })),',
-      'el("p", { class: "fine", text: "Your map is on its way to " + (G.person.email || "your inbox") + ". Want to talk it through? Book a time below." }),\n      el("p", {}, el("a", { class: "btn primary book", href: bookHref(), target: "_blank", rel: "noopener", text: "Book a time with Melissa" }))),', "map booking");
+      'el("p", { class: "fine", text: "Your map is on its way to " + (G.person.email || "your inbox") + ". Want to talk it through? Book a time below." }),\n      el("p", {}, el("a", { class: "btn primary book", href: bookHref(), target: "_blank", rel: "noopener", text: "Book 30 minutes with Melissa" }))),', "map booking");
   rep('window.__roi = { G: () => G, S: () => S };', 'window.__roi = { G: () => G, S: () => S, mapText: () => mapText(mapData()) };', "test hook");
   return text;
 }

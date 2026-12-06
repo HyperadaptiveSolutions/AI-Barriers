@@ -804,8 +804,8 @@ function showMap0() {
     el("div", { class: "lead" }, el("h3", { text: "Go deeper in 40 minutes" }), el("p", { text: "Bring your leadership team and run this together." }),
       el("ul", { class: "how" }, el("li", { text: "See where your answers differ from your peers'." }), el("li", { text: "Go one level down into a process you own." }), el("li", { text: "Make the first decision in the room and leave with it written down." })),
       el("p", { class: "fine", text: "Your map is on its way to " + (G.person.email || "your inbox") + ". Want to talk it through? Book a time below." }),
-      el("p", {}, el("a", { class: "btn primary book", href: bookHref(), target: "_blank", rel: "noopener", text: "Book a time with Melissa" }))),
-    invitePanel(), sharePanel(),
+      el("p", {}, el("a", { class: "btn primary book", href: bookHref(), target: "_blank", rel: "noopener", text: "Book 30 minutes with Melissa" }))),
+    programsPanel(), invitePanel(), sharePanel(),
     el("div", { class: "acts" },
       DL ? el("button", { class: "btn primary", type: "button", text: "Save the map", onclick: () => { DL.save({ filename: "roi-map.html", data: "<!doctype html><meta charset=\"utf-8\"><title>Your map: finding the ROI in AI</title><pre style=\"font:15px/1.6 Arial,sans-serif;white-space:pre-wrap;max-width:820px;margin:40px auto;padding:0 20px;color:#1A1228\">" + esc(mapText(m)) + "</pre>" }).then(() => { status.textContent = "Saved."; }).catch(e => { status.textContent = e && e.code === "declined" ? "" : "The map could not be saved from this view. Copy it as text instead."; }); } }) : null,
       el("button", { class: "btn", type: "button", text: "Copy as text", onclick: () => {
@@ -872,12 +872,11 @@ BACK.addEventListener("click", () => {
   });
 });
 /* Phase 4: capture and delivery (I1 to I3). Copy drafted in Melissa's voice, Dec 6. */
-const BOOK_URL = "https://cal.com/melissa.m.reeve/30min";
+const BOOK_URL = "https://cal.com/melissa.m.reeve/roi-map";
 function bookHref() {
   const u = new URL(BOOK_URL), p = (G && G.person) || {}, name = [p.first, p.last].filter(Boolean).join(" ");
   if (name) u.searchParams.set("name", name);
   if (p.email) u.searchParams.set("email", p.email);
-  if (p.org) u.searchParams.set("organization", p.org);
   return u.toString();
 }
 let LEAD_SENT = false;
@@ -887,6 +886,19 @@ function sendLead() {
   const p = G.person || {}, x = startAt();
   postJSON("/api/lead", { first: p.first || "", last: p.last || "", org: p.org || "", email: p.email || "",
     barriers: BKEYS.filter(h => whats(h).length), startWith: x ? x.name : "", firstMove: G.decision || "", mapText: mapText(mapData()) });
+}
+/* Melissa's programs (Dec 6): one link each, titles and labels as on hyperadaptive.solutions/programs. */
+const PROGRAMS = [
+  ["Set direction", "AI North Star Workshop", "https://hyperadaptive.solutions/programs/north-star"],
+  ["Prove it", "Applied AI Workshop", "https://hyperadaptive.solutions/programs/applied-ai-workshop"],
+  ["Spread it", "AI Leads Accelerator", "https://hyperadaptive.solutions/programs/ai-leads-accelerator"],
+  ["Run it", "90-Day Activation Hub", "https://hyperadaptive.solutions/programs/activation-hub"],
+  ["Governance", "Governance Network Workshop", "https://hyperadaptive.solutions/programs/governance-network"],
+  ["Private cohort", "Running Hyperadaptive Organizations", "https://hyperadaptive.solutions/class"]
+];
+function programsPanel() {
+  return el("div", { class: "say2 programs" }, el("h3", { text: "Where should your AI transformation start?" }),
+    el("ul", { class: "how" }, PROGRAMS.map(([k, name, href]) => el("li", {}, k + ": ", el("a", { href, target: "_blank", rel: "noopener", text: name })))));
 }
 function sharePanel() {
   // Carries none of their answers and not their name (R6, H5).

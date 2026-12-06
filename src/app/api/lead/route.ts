@@ -1,5 +1,6 @@
 import { normalizeLead, sendable, mapEmail } from "@/server/leads/core.mjs";
 import { leads } from "@/server/leads/store";
+import { store } from "@/server/invites/store";
 import { sendEmail } from "@/server/resend";
 import { readSession } from "@/server/session";
 import { body, json } from "@/server/http";
@@ -17,7 +18,10 @@ export async function POST(req: Request) {
   const row = await leads().insert({ ...n.lead, run_id: s.run, person_id: s.person });
   if (row === "duplicate") return json({ ok: true, sent: false, reason: "duplicate" });
   if (!sendable(row.email)) return json({ ok: true, sent: false, reason: "unsendable" });
-  const r = await sendEmail({ ...mapEmail(row), ...(env.replyTo ? { reply_to: env.replyTo } : {}) });
+  // The two invites from this run go in the P.S. (unspent ones only).
+  const origin = new URL(req.url).origin;
+  const invites = (await store().listOwned(s.person)).filter((i) => !i.spent_at).map((i) => `${origin}/?invite=${i.code}`);
+  const r = await sendEmail({ ...mapEmail(row, { invites }), ...(env.replyTo ? { reply_to: env.replyTo } : {}) });
   await leads().setEmail(row.id, "id" in r ? r.id : null, "error" in r ? r.error : null);
   return json({ ok: true, sent: "id" in r });
 }
