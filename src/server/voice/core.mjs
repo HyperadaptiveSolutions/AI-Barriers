@@ -39,9 +39,12 @@ export function parseRecord(body) {
 }
 
 /** The ElevenLabs request for one line. */
-export function elevenRequest({ apiKey, voice, model, text, stream }) {
+/** Recordings at full quality; live lines smaller, so the first audio arrives sooner. */
+export const STUDIO_FORMAT = "mp3_44100_128";
+export const LIVE_FORMAT = "mp3_22050_32";
+export function elevenRequest({ apiKey, voice, model, text, stream, format = STUDIO_FORMAT }) {
   return {
-    url: `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}${stream ? "/stream" : ""}?output_format=mp3_44100_128`,
+    url: `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}${stream ? "/stream" : ""}?output_format=${format}`,
     init: {
       method: "POST",
       headers: { "xi-api-key": apiKey, "content-type": "application/json", accept: "audio/mpeg" },

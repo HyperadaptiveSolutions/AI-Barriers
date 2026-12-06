@@ -26,6 +26,25 @@
     if (url) { URL.revokeObjectURL(url); url = null; }
     return Promise.resolve();
   }
+  function stream(body, MS, my) {
+    var ms = new MS(), reader = body.getReader();
+    el.disableRemotePlayback = true; // ManagedMediaSource (iPhone) needs this
+    url = URL.createObjectURL(ms); el.src = url; active = true;
+    ms.addEventListener("sourceopen", function () {
+      var sb = ms.addSourceBuffer("audio/mpeg");
+      function pump() {
+        if (my !== seq) { try { reader.cancel(); } catch (e) {} return; }
+        reader.read().then(function (c) {
+          if (my !== seq) return;
+          if (c.done) { if (ms.readyState === "open") { try { ms.endOfStream(); } catch (e) {} } return; }
+          sb.addEventListener("updateend", pump, { once: true });
+          sb.appendBuffer(c.value);
+        }).catch(function () {});
+      }
+      pump();
+    }, { once: true });
+    return el.play();
+  }
   function speak(text) {
     stop();
     var my = seq, entry = { text: String(text), at: performance.now(), playing: null, error: null };
@@ -33,12 +52,15 @@
     if (window.__voiceDry) return Promise.resolve(); // the recorder and the non-voice walks collect lines without audio
     ctrl = typeof AbortController === "function" ? new AbortController() : null;
     return fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: entry.text }), credentials: "same-origin", signal: ctrl ? ctrl.signal : undefined })
-      .then(function (r) { if (!r.ok) throw new Error("tts " + r.status); return r.blob(); })
-      .then(function (b) {
+      .then(function (r) {
+        if (!r.ok) throw new Error("tts " + r.status);
         if (my !== seq) return;
-        url = URL.createObjectURL(b); el.src = url; active = true;
         el.addEventListener("playing", function () { if (my === seq && entry.playing === null) entry.playing = performance.now(); }, { once: true });
-        return el.play();
+        var MS = window.ManagedMediaSource || window.MediaSource;
+        var mp3 = /audio\/mpeg/.test(r.headers.get("content-type") || "");
+        // Stream: start playing on the first chunk instead of waiting for the whole line.
+        if (mp3 && r.body && MS && MS.isTypeSupported && MS.isTypeSupported("audio/mpeg")) return stream(r.body, MS, my);
+        return r.blob().then(function (b) { if (my !== seq) return; url = URL.createObjectURL(b); el.src = url; active = true; return el.play(); });
       })
       .catch(function (e) { if (my === seq) { active = false; if (!(e && e.name === "AbortError")) entry.error = String((e && e.message) || e); } });
   }

@@ -47,6 +47,7 @@ function wav(seconds = 1.5) { // a quiet 440 Hz tone, 8 kHz mono 16-bit
   return b;
 }
 const SCRIPT = fs.readFileSync(path.join(ROOT, 'public', 'roi', 'voice.js'), 'utf8');
+const MP3 = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'tone.mp3')); // 1.5 s tone, the live format (22 kHz, 32 kbps)
 async function page({ tts = 'ok', init } = {}) {
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const p = await b.newPage(); const calls = [];
@@ -55,7 +56,7 @@ async function page({ tts = 'ok', init } = {}) {
     const u = new URL(r.request().url());
     if (u.pathname === '/') return r.fulfill({ contentType: 'text/html', body: '<!doctype html><script src="/roi/voice.js"></script><p>hi</p>' });
     if (u.pathname === '/roi/voice.js') return r.fulfill({ contentType: 'text/javascript', body: SCRIPT });
-    if (u.pathname === '/api/tts') { calls.push(JSON.parse(r.request().postData())); return tts === 'ok' ? r.fulfill({ contentType: 'audio/wav', body: wav() }) : r.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"voice_unavailable"}' }); }
+    if (u.pathname === '/api/tts') { calls.push(JSON.parse(r.request().postData())); return tts === 'ok' ? r.fulfill({ contentType: 'audio/wav', body: wav() }) : tts === 'mp3' ? r.fulfill({ contentType: 'audio/mpeg', body: MP3 }) : r.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"voice_unavailable"}' }); }
     return r.fulfill({ status: 404, body: '' });
   });
   await p.goto('http://roi.test/');
@@ -77,6 +78,18 @@ test('voice.js offers tts, and speaks a line through /api/tts', async () => {
     assert.equal(await p.evaluate(() => window.__voiceAudioPlaying()), true);
     await p.evaluate(() => window.claude.use('tts').then(x => x.stop()));
     assert.equal(await p.evaluate(() => window.__voiceAudioPlaying()), false, 'stop() silences at once');
+  } finally { await b.close(); }
+});
+test('an mp3 line streams (plays from the first chunk) and stops at once', async () => {
+  const { b, p } = await page({ tts: 'mp3' });
+  try {
+    await speak(p, 'Streamed line.');
+    for (let i = 0; i < 30 && !(await log(p))[0]?.playing; i++) await p.waitForTimeout(100);
+    const [e] = await log(p);
+    assert.equal(e.error, null); assert.ok(e.playing !== null, 'positive control: it played');
+    assert.equal(await p.evaluate(() => window.__voiceAudioPlaying()), true);
+    await p.evaluate(() => window.claude.use('tts').then(x => x.stop()));
+    assert.equal(await p.evaluate(() => window.__voiceAudioPlaying()), false);
   } finally { await b.close(); }
 });
 test('a failed line is silent: no throw, no page error, logged as an error', async () => {

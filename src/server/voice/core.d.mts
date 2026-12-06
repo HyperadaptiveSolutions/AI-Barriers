@@ -7,4 +7,6 @@ export declare function cleanText(v: unknown): string | null;
 export declare function keyFor(voice: string, model: string, text: string): string;
 export declare function ttsRules(o: { run: string; visitor: string | null }): { key: string; limit: number; windowMin: number }[];
 export declare function parseRecord(body: unknown): { ok: true; texts: string[] } | { ok: false; error: string };
-export declare function elevenRequest(o: { apiKey: string; voice: string; model: string; text: string; stream: boolean }): { url: string; init: RequestInit };
+export declare const STUDIO_FORMAT: string;
+export declare const LIVE_FORMAT: string;
+export declare function elevenRequest(o: { apiKey: string; voice: string; model: string; text: string; stream: boolean; format?: string }): { url: string; init: RequestInit };

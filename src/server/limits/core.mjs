@@ -17,12 +17,12 @@ export const waitlistRules = (visitor) => (visitor ? [{ key: "visitor:" + visito
 
 /** Allow and count one call, or refuse it (and count nothing). */
 export async function take(store, bucket, rules, now = Date.now()) {
-  for (const r of rules) {
-    const since = new Date(now - r.windowMin * 60 * 1000).toISOString();
-    if ((await store.count(bucket, r.key, since)) >= r.limit) return { ok: false, key: r.key };
-  }
+  // Counted in parallel: on Vercel each count is a database round trip, and voice needs the time.
+  const counts = await Promise.all(rules.map((r) => store.count(bucket, r.key, new Date(now - r.windowMin * 60 * 1000).toISOString())));
+  const over = rules.findIndex((r, i) => counts[i] >= r.limit);
+  if (over >= 0) return { ok: false, key: rules[over].key };
   const at = new Date(now).toISOString();
-  for (const r of rules) await store.add(bucket, r.key, at);
+  await Promise.all(rules.map((r) => store.add(bucket, r.key, at)));
   return { ok: true };
 }
 

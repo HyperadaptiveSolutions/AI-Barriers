@@ -20,10 +20,14 @@ export async function POST(req: Request): Promise<Response> {
   const text = cleanText((await body(req))?.text);
   if (!text) return json({ error: "no speakable text" }, 400);
 
-  const recorded = await voiceStore().get(keyFor(env.voiceId, env.voiceStudioModel, text)).catch(() => null);
+  // The recording lookup and the spend check run together: both are round trips, and J1 allows one second.
+  // (A recorded line is counted too. It costs nothing, and a run speaks far fewer lines than its limit.)
+  const [recorded, allowed] = await Promise.all([
+    voiceStore().get(keyFor(env.voiceId, env.voiceStudioModel, text)).catch(() => null),
+    s ? take(counter(), "tts", ttsRules({ run: s.run, visitor: visitorOf(req) })).then((r) => r.ok) : Promise.resolve(true),
+  ]);
   if (recorded) return audio(recorded, "recorded", "private, max-age=86400");
-
-  if (s && !(await take(counter(), "tts", ttsRules({ run: s.run, visitor: visitorOf(req) }))).ok) return json({ error: "limit" }, 429);
+  if (!allowed) return json({ error: "limit" }, 429);
   const live = await synth(text, env.voiceLiveModel, { stream: true, fallback: true });
   if (!live) return json({ error: "voice_unavailable" }, 502);
   return audio(live.body!, "live", "no-store");
