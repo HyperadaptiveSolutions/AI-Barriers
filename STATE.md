@@ -32,6 +32,12 @@ Read this at the start of every session. Update it before you finish.
 - The prototype still uses `window.claude` (absent on the live site, so it falls back) and keyword `classify` for typed answers. Phase 2 replaces the keyword path (R3).
 - Copy to review before launch (Melissa's words, unchanged): the about box says "In this prototype, what you type is read by Claude".
 
+## December 6, 2026: fixes from Carol's walkthrough (ed37591, branch only)
+- Two-barrier headline names both; Back to the leadership table button; picked station keeps white on hover; clock pulses red at 5 days or fewer; idea screen asks per team; strategy question, finance line and AI-native sentence reworded (wording chosen by Claude, awaiting Melissa's check).
+- CI on preview: rules 51/51, acceptance 24/24, golden 46/51 (90%) 5/5. Golden fell from 94% because the strategy question text changed.
+- Not verified: the 5-day pulse (no test, not screenshotted). "We don't have one yet" unchanged pending Melissa.
+- Screenshots: /mnt/project-files/carol-fixes/.
+
 ## December 5, 2026: phase 3 invite gate (branch claude/project-thread-1itj41 from 1aa7428; built locally, NOT deployed)
 - Phase 2 for merge is acb18ac. Phase 3 commits sit on top of it on the same branch.
 - Built: invite core (`src/server/invites/`), Supabase schema (`supabase/migrations/20261205000001_invite_gate.sql`, not applied yet), routes /api/invite/{start,redeem,consent}, /api/waitlist, /api/admin/invites, /api/admin/people/[id], signed run cookie (`src/server/session.ts`), gate on the screen (patches 3 to 6 in `scripts/extract-prototype.mjs`).
