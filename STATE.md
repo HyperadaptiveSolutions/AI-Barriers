@@ -2,6 +2,9 @@
 
 Read this at the start of every session. Update it before you finish.
 
+## December 6, 2026: voice chosen for phase 5 (notes only, nothing built)
+- Melissa picked ElevenLabs voice Brian (`nPczCjzI2devNBz1zQrb`), with a hybrid approach: fixed lines pre-recorded on Multilingual v2, live lines on Flash v2.5. Details and pre-recording steps (paid plan for commercial rights, server-only API key) are in `docs/voice.md`.
+
 ## December 5, 2026: seed commit
 - Nothing is built. This repository holds the constitution, the spec, the tests and the approved prototype.
 - `tests/acceptance/roi.acceptance.test.js`: 24 tests. 16 pass against `reference/prototype-v13.html`. 8 are marked todo (H1 to H8, the invite gate).
