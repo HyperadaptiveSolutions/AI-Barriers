@@ -32,6 +32,12 @@ Read this at the start of every session. Update it before you finish.
 - The prototype still uses `window.claude` (absent on the live site, so it falls back) and keyword `classify` for typed answers. Phase 2 replaces the keyword path (R3).
 - Copy to review before launch (Melissa's words, unchanged): the about box says "In this prototype, what you type is read by Claude".
 
+## December 6, 2026 (later): phase 4 with Melissa's copy (branch, 02c9063)
+- RESEND_API_KEY set (sending-only, Preview+Production); MAP_REPLY_TO set (Production only).
+- Her email copy, booking cal.com/melissa.m.reeve/roi-map (name+email prefill), program links from hyperadaptive.solutions/programs on the map.
+- CI on a792847: rules 59/59, acceptance 26/27, golden 45/51 (88%) 5/5. I2 failed only because the sending-only key cannot read status; I2 now reads Resend with GitHub secret RESEND_READ_KEY (CI only, pending Melissa). /api/admin/email removed. Delivery confirmed by hand in Resend.
+- Open: line for the email when no first move was typed; "Private cohort" label; merge on her word.
+
 ## December 6, 2026: merge, copy, phase 4 (branch claude/project-thread-1itj41)
 - Melissa said "Merge": phases 2, 3 and Carol's fixes on main at ab43a00, production READY (still behind Vercel Authentication).
 - Copy for waitlist, invite panel, name question, share card: drafted in her voice, approved ("ship it"), built in at 759abcd.
