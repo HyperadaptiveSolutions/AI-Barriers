@@ -32,6 +32,13 @@ Read this at the start of every session. Update it before you finish.
 - The prototype still uses `window.claude` (absent on the live site, so it falls back) and keyword `classify` for typed answers. Phase 2 replaces the keyword path (R3).
 - Copy to review before launch (Melissa's words, unchanged): the about box says "In this prototype, what you type is read by Claude".
 
+## December 6, 2026: merge, copy, phase 4 (branch claude/project-thread-1itj41)
+- Melissa said "Merge": phases 2, 3 and Carol's fixes on main at ab43a00, production READY (still behind Vercel Authentication).
+- Copy for waitlist, invite panel, name question, share card: drafted in her voice, approved ("ship it"), built in at 759abcd.
+- Phase 4 at 422c669: I1 to I3 written first (I3 red on the old build). Leads table applied to Supabase. /api/lead stores one lead per run and sends the map email through Resend from map@notification.hyperadaptive.solutions; never to example.com and other dead domains. Booking button: cal.com/melissa.m.reeve/30min, prefilled (pending her card answer). Phase-4 copy is Claude's draft (email opening, button, map note), awaiting her check.
+- Local: rules 57/57; acceptance 25/27 against a local build with memory store (I2 needs real Resend; I3 needs cal.com, blocked from this sandbox).
+- BLOCKED: preview build fails until RESEND_API_KEY is set in Vercel (Preview and Production). Optional MAP_REPLY_TO.
+
 ## December 6, 2026: fixes from Carol's walkthrough (ed37591, branch only)
 - Two-barrier headline names both; Back to the leadership table button; picked station keeps white on hover; clock pulses red at 5 days or fewer; idea screen asks per team; strategy question, finance line and AI-native sentence reworded (wording chosen by Claude, awaiting Melissa's check).
 - CI on preview: rules 51/51, acceptance 24/24, golden 46/51 (90%) 5/5. Golden fell from 94% because the strategy question text changed.
