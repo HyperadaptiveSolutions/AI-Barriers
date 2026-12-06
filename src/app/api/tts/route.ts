@@ -21,15 +21,14 @@ export async function POST(req: Request): Promise<Response> {
   const text = cleanText((await body(req))?.text);
   if (!text) return json({ error: "no speakable text" }, 400);
 
-  // The recording lookup and the spend check run together: both are round trips, and J1 allows one second.
-  // (A recorded line is counted too. It costs nothing, and a run speaks far fewer lines than its limit.)
-  const [recorded, allowed] = await Promise.all([
-    voiceStore().get(keyFor(env.voiceId, env.voiceStudioModel, text)).catch(() => null),
-    s ? take(counter(), "tts", ttsRules({ run: s.run, visitor: visitorOf(req) })).then((r) => r.ok) : Promise.resolve(true),
-  ]);
-  console.log(`tts: lookup+limit ${Date.now() - t0} ms, ${recorded ? "recorded" : "live"}`);
-  if (recorded) return audio(recorded, "recorded", "private, max-age=86400");
-  if (!allowed) return json({ error: "limit" }, 429);
+  // A recorded line redirects to its content-addressed URL, which Vercel's edge caches for a year:
+  // no storage round trip, and no spend check (a recording costs nothing). The index is in memory.
+  const key = keyFor(env.voiceId, env.voiceStudioModel, text);
+  const recorded = await voiceStore().has(key).catch(() => false);
+  console.log(`tts: index ${Date.now() - t0} ms, ${recorded ? "recorded" : "live"}`);
+  if (recorded) return new Response(null, { status: 303, headers: { location: "/api/voice/" + key, "cache-control": "no-store" } });
+  // Live speech costs ElevenLabs characters: the spend check comes first.
+  if (s && !(await take(counter(), "tts", ttsRules({ run: s.run, visitor: visitorOf(req) }))).ok) return json({ error: "limit" }, 429);
   const live = await synth(text, env.voiceLiveModel, { stream: true, fallback: true });
   console.log(`tts: first byte from ElevenLabs at ${Date.now() - t0} ms`);
   if (!live) return json({ error: "voice_unavailable" }, 502);
@@ -37,5 +36,6 @@ export async function POST(req: Request): Promise<Response> {
 }
 
 function audio(b: BodyInit, source: string, cache: string): Response {
+  // source is "live" here; recorded lines come from /api/voice/[...key].
   return new Response(b, { status: 200, headers: { "content-type": "audio/mpeg", "cache-control": cache, "x-voice-source": source } });
 }

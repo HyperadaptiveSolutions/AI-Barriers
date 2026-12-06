@@ -173,3 +173,11 @@ test('the record route is admin only', async () => {
   const r = await fetch(base + '/api/admin/voice/record', { method: 'POST', headers: { ...H, 'x-admin-secret': 'wrong' }, body: JSON.stringify({ texts: ['Hello.'] }) });
   assert.equal(r.status, 403);
 });
+test('recorded lines come from a content-addressed URL; anything else is refused and never cached', async () => {
+  assert.equal((await fetch(base + '/api/health', { headers: H })).status, 200, 'positive control: the server answers');
+  for (const k of ['../../secret', 'KuFcUre8cJvblz9CHKun/eleven_v4/notahash.mp3', 'x/y/' + 'a'.repeat(64) + '.mp3']) {
+    const r = await fetch(base + '/api/voice/' + k, { headers: H }); assert.equal(r.status, 404, k);
+  }
+  const missing = await fetch(base + '/api/voice/KuFcUre8cJvblz9CHKun/eleven_v4/' + 'a'.repeat(64) + '.mp3', { headers: H });
+  assert.equal(missing.status, 404); assert.equal(missing.headers.get('cache-control'), 'no-store', 'a missing line is not cached, so a new recording shows up');
+});

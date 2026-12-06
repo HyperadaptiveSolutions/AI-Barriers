@@ -2,6 +2,10 @@
 
 Read this at the start of every session. Update it before you finish.
 
+## December 6, 2026 (late): voice speed on production (branch claude/project-thread-1itj41)
+- Production J1 missed 1 s twice. Logs showed the cost was the storage lookup plus spend check (270 to 960 ms per line, functions in pdx1/cle1, storage in us-west-2).
+- Fix: an in-memory index of recorded keys (refreshed every 5 min). A recorded line now 303-redirects to GET /api/voice/<voice>/<model>/<sha256>.mp3, cached at the edge for a year (content-addressed, so it never goes stale); no spend check for recordings. A live line skips the storage lookup and keeps the spend check before ElevenLabs.
+
 ## December 6, 2026 (evening): Melissa's tweak round (merged to main on Melissa's "merge", 20:52Z; map invite panel removed on her instruction, H4 rewritten)
 - Live voice lines on `eleven_v4_turbo` (Flash stays as the fallback).
 - Her copy changes; Back on every screen (replays the run silently, sorter results cached); "Step i of n" progress from the model screen to the email screen; "None of the above" on every tick-box screen (its own row, not a barrier box); model PDF download with CC BY credit (public/downloads).
