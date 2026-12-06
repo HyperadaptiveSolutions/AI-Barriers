@@ -194,8 +194,10 @@ test('H3 finishing the map issues exactly two new invite codes, tied to the pers
   assert.equal(owned.length, 2); assert.deepEqual(owned.map(i => i.code).sort(), [...r.json.codes].sort());
   for (const i of owned) { assert.equal(i.spent_at, null); assert.equal(Date.parse(i.expires_at) - Date.parse(i.issued_at), 14 * 864e5); }
 });
-test('H4 the map offers the two invites with links to copy', async () => {
-  const r = await exec(); assert.match(r.map, /invite two people/i); assert.equal((r.map.match(/\?invite=/g) || []).length, 2);
+// H4 changed on Melissa's instruction (Dec 6): "remove the invite two people on the map". Invites go out from the email screen (K3).
+test('H4 the map no longer shows the invite panel; invites go out from the email screen', async () => {
+  const r = await exec(); assert.match(r.map, /Your map/, 'positive control: the map rendered');
+  assert.doesNotMatch(r.map, /invite two people/i); assert.equal((r.map.match(/\?invite=/g) || []).length, 0);
 });
 test('H5 the share card carries none of their answers', async () => {
   const r = await run('type', { level: 1, mode: 'type' }); const card = (r.map.split(/Share this/i)[1] || ''); assert.ok(card.length > 0, 'no share card'); assert.doesNotMatch(card, /lunch and learns|Dana/);

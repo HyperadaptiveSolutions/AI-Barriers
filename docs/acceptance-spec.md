@@ -51,11 +51,11 @@ Tests to add for format 4: a session code groups the solo runs, the facilitator 
 - H1 A visitor without a valid invite code sees a waitlist screen and cannot start.
 - H2 A valid code starts the run, and the code is spent after one completed run.
 - H3 Finishing the map issues exactly two new invite codes, tied to the person who finished.
-- H4 The map screen offers the two invites with links to copy.
+- H4 The map screen no longer shows an invite panel (removed on Melissa's instruction, Dec 6). Invites go out from the email screen (K3).
 - H5 The map screen offers a share card for social that carries no company answers.
 - H6 Every run records who invited whom, so the chain is visible.
 - H7 An invite expires 14 days after it is issued. An expired link shows the waitlist screen.
-- H8 The invitee sees who invited them ("Dana invited you"), and only when the inviter said yes on the map screen.
+- H8 The invitee sees who invited them ("Dana invited you"), and only when the inviter said yes (since Dec 6: by sending invites from the email screen, which names them).
 
 **I. Capture and delivery.**
 - I1 The name, organization and email reach the lead store with the barriers hit and the first move.

@@ -73,7 +73,7 @@ Every participant-facing line comes from `reference/prototype-src/app.tpl.js`. D
 - A code is checked at session start and spent when the executive reaches the map. An abandoned run leaves it unspent.
 - Reaching the map issues exactly two new codes tied to that person.
 - A code expires 14 days after it is issued.
-- The invitee sees "<first name> invited you" only when the inviter said yes on the map screen.
+- The invitee sees "<first name> invited you" only when the inviter said yes. Since Dec 6 that yes is choosing to send invites from the email screen; the map has no invite panel (Melissa).
 - Every run records who invited whom.
 - Codes use the restricted alphabet from `terrain-read` (no O, no 0, no I, no 1). A code typed in lowercase works.
 - A flag with no consumer is not a feature: test that the screen acts on a refused code, as well as that the API refuses it.

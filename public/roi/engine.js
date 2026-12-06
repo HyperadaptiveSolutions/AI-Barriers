@@ -819,7 +819,7 @@ function showMap0() {
       el("ul", { class: "how" }, el("li", { text: "See where your answers differ from your peers'." }), el("li", { text: "Go one level down into a process you own." }), el("li", { text: "Make the first decision in the room and leave with it written down." })),
       el("p", { class: "fine", text: "Your map is on its way to " + (G.person.email || "your inbox") + ". Want to talk it through? Book a time below." }),
       el("p", { class: "bookp" }, el("a", { class: "btn primary book", href: bookHref(), target: "_blank", rel: "noopener", text: "Book 30 minutes with Melissa" }))),
-    programsPanel(), invitePanel(), sharePanel(),
+    programsPanel(), sharePanel(),
     el("div", { class: "acts" }, pdfButton(m, status),
       DL ? el("button", { class: "btn primary", type: "button", text: "Save the map", onclick: () => { DL.save({ filename: "roi-map.html", data: "<!doctype html><meta charset=\"utf-8\"><title>Your map: finding the ROI in AI</title><pre style=\"font:15px/1.6 Arial,sans-serif;white-space:pre-wrap;max-width:820px;margin:40px auto;padding:0 20px;color:#1A1228\">" + esc(mapText(m)) + "</pre>" }).then(() => { status.textContent = "Saved."; }).catch(e => { status.textContent = e && e.code === "declined" ? "" : "The map could not be saved from this view. Copy it as text instead."; }); } }) : null,
       el("button", { class: "btn", type: "button", text: "Copy as text", onclick: () => {
@@ -860,17 +860,6 @@ async function redeemOnce() {
   if (REDEEMED) return; REDEEMED = true;
   const r = await postJSON("/api/invite/redeem", { firstName: (G.person && G.person.first) || "", email: (G.person && G.person.email) || "" });
   INVITES = r && r.ok === true && Array.isArray(r.codes) ? r.codes : null;
-}
-function invitePanel() {
-  if (!INVITES) return null;
-  const base = location.origin + "/?invite=", note = el("p", { class: "fine", "aria-live": "polite" });
-  const ask = (show) => postJSON("/api/invite/consent", { show }).then(r => { note.textContent = r && r.ok ? (show ? "Done. They'll see your first name." : "Got it. Your name stays off.") : ""; });
-  return el("div", { class: "lead" }, el("h3", { text: "Invite two people" }),
-    el("p", { text: "Know two leaders who'd want to find their AI return? Send them a link. Each one works once, for 14 days." }),
-    ...INVITES.map(c => el("p", {}, el("span", { class: "invlink", text: base + c }))),
-    el("p", { text: "Can we tell them you sent it? We'd show your first name only." }),
-    el("div", { class: "acts" }, el("button", { class: "btn", type: "button", text: "Yes, show my name", onclick: () => ask(true) }), el("button", { class: "btn", type: "button", text: "No, keep me anonymous", onclick: () => ask(false) })),
-    note);
 }
 /* Carol's walkthrough fixes (Dec 5, approved by Melissa) */
 /* A way back from the front-lines detour, shown only while on it. */

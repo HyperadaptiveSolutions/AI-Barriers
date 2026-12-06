@@ -182,7 +182,7 @@ async function classify(t, said) {
 // ---------- Phase 3: the invite gate on the screen (R5) ----------
 // Copy rule (R4): the prototype has no copy for the waitlist, the invite panel, the name question or the share card.
 // Copy for these screens was drafted in her voice and approved by Melissa on Dec 6, 2026.
-// Fixed by the tests and CLAUDE.md: "<first name> invited you", "Invite two people", "Share this".
+// Fixed by the tests and CLAUDE.md: "<first name> invited you", "Share this". The map's "Invite two people" panel was removed on Melissa's instruction (Dec 6); invites go out from the email screen.
 const GATE_JS = `
 /* ---------- Phase 3: invite gate ---------- */
 let INVITER = null, INVITES = null, REDEEMED = false;
@@ -211,17 +211,6 @@ async function redeemOnce() {
   if (REDEEMED) return; REDEEMED = true;
   const r = await postJSON("/api/invite/redeem", { firstName: (G.person && G.person.first) || "", email: (G.person && G.person.email) || "" });
   INVITES = r && r.ok === true && Array.isArray(r.codes) ? r.codes : null;
-}
-function invitePanel() {
-  if (!INVITES) return null;
-  const base = location.origin + "/?invite=", note = el("p", { class: "fine", "aria-live": "polite" });
-  const ask = (show) => postJSON("/api/invite/consent", { show }).then(r => { note.textContent = r && r.ok ? (show ? "Done. They'll see your first name." : "Got it. Your name stays off.") : ""; });
-  return el("div", { class: "lead" }, el("h3", { text: "Invite two people" }),
-    el("p", { text: "Know two leaders who'd want to find their AI return? Send them a link. Each one works once, for 14 days." }),
-    ...INVITES.map(c => el("p", {}, el("span", { class: "invlink", text: base + c }))),
-    el("p", { text: "Can we tell them you sent it? We'd show your first name only." }),
-    el("div", { class: "acts" }, el("button", { class: "btn", type: "button", text: "Yes, show my name", onclick: () => ask(true) }), el("button", { class: "btn", type: "button", text: "No, keep me anonymous", onclick: () => ask(false) })),
-    note);
 }
 /* Carol's walkthrough fixes (Dec 5, approved by Melissa) */
 /* A way back from the front-lines detour, shown only while on it. */
@@ -454,7 +443,7 @@ function patch(text) {
   // 6. The invite panel and the share card, just above the map's buttons.
   const acts = '    el("div", { class: "acts" },\n      DL ? el("button"';
   once(text, acts, "map actions");
-  text = text.replace(acts, '    programsPanel(), invitePanel(), sharePanel(),\n' + acts);
+  text = text.replace(acts, '    programsPanel(), sharePanel(),\n' + acts);
   // 14 to 16: phase 4. The map email is real now, so the prototype notes go, and the booking button arrives.
   rep('caption("", "Where should we send it?", [], "You\'ll also see it on the next screen. Prototype: nothing is sent or stored yet.");',
       'caption("", "Where should we send it?", [], "You\'ll also see it on the next screen.");', "email screen note");
