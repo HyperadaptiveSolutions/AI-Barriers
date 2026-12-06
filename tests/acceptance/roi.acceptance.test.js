@@ -365,7 +365,9 @@ async function voicePage() {
 }
 // A person takes at least a moment on each screen. Move on only once the newest line has had 1.5 s,
 // so a screen that arrives late (the sorter thinking) is not skipped before it can speak.
-const settle = async p => { await p.waitForTimeout(1500); for (let i = 0; i < 40; i++) { const gap = await p.evaluate(() => { const l = window.__voiceLog || []; return l.length ? performance.now() - l[l.length - 1].at : 1e9; }); if (gap >= 1500) return; await p.waitForTimeout(1500 - gap + 50); } };
+// The sorter's thinking screen ("…") is silent, so wait it out first: otherwise the walk can click straight
+// through the screen that follows before its line has a chance to play.
+const settle = async p => { await p.waitForTimeout(1500); await p.waitForFunction(() => { const s = document.querySelector('#say'); return !s || s.textContent.trim() !== '\u2026'; }, null, { timeout: 30000 }).catch(() => {}); for (let i = 0; i < 40; i++) { const gap = await p.evaluate(() => { const l = window.__voiceLog || []; return l.length ? performance.now() - l[l.length - 1].at : 1e9; }); if (gap >= 1500) return; await p.waitForTimeout(1500 - gap + 50); } };
 const vlog = p => p.evaluate(() => (window.__voiceLog || []).map(x => ({ ...x })));
 // Moves one screen on, whatever the screen asks for (a pick, an answer, a button). Waits while the sorter thinks.
 const nextScreen = async p => {
