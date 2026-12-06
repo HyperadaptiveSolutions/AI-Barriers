@@ -2,7 +2,7 @@
 
 Read this at the start of every session. Update it before you finish.
 
-## December 6, 2026: partner attribution on invite codes (branch claude/project-thread-mk1rf9, awaiting "merge")
+## December 6, 2026: partner attribution on invite codes (MERGED to main f051b01 on Melissa's "merge", 18:19Z; production dpl_6oYNvNyfVPBacuNQjBi2BXSaDJeS READY; production CI rules 78/78, acceptance 33 pass 0 fail)
 - Melissa's R5 addition. H9 to H16 written first: red on the main build (acceptance H9 to H15 0 of 7; rules 9 failing), green after.
 - Migration `20261206000003_partners.sql`, APPLIED to Supabase vqcgvxhsrtrnhlnydbnn on Dec 6: `partners` table (no rows), invites.source_partner/partner_hop/session_label (check: all null, or a partner at hop 0 or 1), leads.source_partner, `complete_run` now writes the three fields. Backward compatible: old code passes no fields, gets nulls. DEVD9U untouched (untagged).
 - Routes (admin secret): POST /api/admin/partners {slug,name}; POST /api/admin/partner-batch {partner,session,count 1-12} returns codes and links; GET /api/admin/invites?code=. /api/lead writes source_partner from the run's code. No screen change.
