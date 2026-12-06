@@ -85,6 +85,19 @@ if (DATA.test(js)) throw new Error("the script embeds an asset; this port does n
 // (tests/acceptance/roi.acceptance.test.js). The approved look was judged with
 // them, so the port keeps them.
 const HOST = "/* Host rules the approved prototype ran with. */\nbody{margin:0}img{max-width:100%}[hidden]{display:none!important}\n";
+// Carol's walkthrough fixes (Dec 5, approved by Melissa). Appended after v13's styles.
+//  - A picked step stays white on hover (v13's :hover rule outranked .pick).
+//  - The countdown pulses at 5 days or fewer, unless the visitor asked for less motion.
+const FIXES_CSS = `
+/* Fixes after Carol's walkthrough, Dec 5 2026 */
+.stn.can.pick:hover { background: #fff; color: var(--deep); border-color: #fff; }
+@keyframes roiUrgent { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.clock.urgent b { color: var(--pink); animation: roiUrgent 1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .clock.urgent b { animation: none; } }
+`;
+// The countdown label (Melissa approved, Dec 5).
+const COUNTDOWN_OLD = "days until the board asks <br>what AI returned";
+const COUNTDOWN_NEW = "days until the board asks: <br>what's the ROI on AI?";
 
 // ---------- phase 2 patches (R2, R3) ----------
 // classify(): v13 asked the artifact's model and applied its read with no
@@ -187,6 +200,20 @@ function invitePanel() {
     el("div", { class: "acts" }, el("button", { class: "btn", type: "button", text: "Yes (TODO: copy)", onclick: () => ask(true) }), el("button", { class: "btn", type: "button", text: "No (TODO: copy)", onclick: () => ask(false) })),
     note);
 }
+/* Carol's walkthrough fixes (Dec 5, approved by Melissa) */
+/* A way back from the front-lines detour, shown only while on it. */
+const BACK = el("button", { class: "txt", id: "backtable", type: "button", hidden: true, text: "Back to the leadership table" });
+$("restart").before(BACK);
+function syncBack() { BACK.hidden = !(G && G.resume != null); }
+BACK.addEventListener("click", () => {
+  if (!G || G.resume == null) return;
+  const k = G.resume; G.resume = null; BACK.hidden = true;
+  start(() => {
+    $("stations").classList.remove("list", "today"); $("line").hidden = true; $("aside").replaceChildren();
+    $("controls").replaceChildren(); $("controls").className = "controls"; put();
+    return k < TOPICS.length ? topics(k) : execTally();
+  });
+});
 function sharePanel() {
   // Carries none of their answers and not their name (R6, H5).
   return el("div", { class: "say2" }, el("h3", { text: "Share this" }), el("p", { text: "TODO: copy (share card)" }));
@@ -221,6 +248,27 @@ function patch(text) {
   // 5. Reaching the map spends the code first, so the map can show the two new invites.
   once(text, "function showMap() {", "showMap");
   text = text.replace("function showMap() {", "async function showMap() { await redeemOnce(); return showMap0(); }\nfunction showMap0() {");
+  // 7 to 14: Carol's walkthrough fixes (Dec 5). Melissa approved the code fixes and the copy changes.
+  const rep = (find, repl, what) => { once(text, find, what); text = text.replace(find, repl); };
+  // 7. Two barriers in one line ("Coordination and literacy"), in the smaller "many" size.
+  rep('hws.length > 1 ? "That\'s " + hws.length + " barriers from one answer." : "One barrier this time.", [], echo, false, hws.map(h => BAR[h]));',
+      'hws.length > 1 ? "That\'s " + hws.length + " barriers from one answer." : "One barrier this time.", [], echo, false, [joinNames(hws.map((h, i) => i ? BAR[h].toLowerCase() : BAR[h]))], hws.length > 1 ? "many" : "");', "barrier headline");
+  // 8. The back button follows every screen change.
+  rep('function caption(who, text, tags = [], note = "", quiet = false, big = null, tone = "") {\n', 'function caption(who, text, tags = [], note = "", quiet = false, big = null, tone = "") {\n  if (typeof syncBack === "function") syncBack();\n', "caption sync");
+  // 9. The countdown pulses at 5 days or fewer.
+  rep('const tick = d => { if (DAYS === 0) return; DAYS = Math.max(3, Math.min(DAYS, d)); $("days").textContent = String(DAYS); };',
+      'const tick = d => { if (DAYS === 0) return; DAYS = Math.max(3, Math.min(DAYS, d)); $("days").textContent = String(DAYS); const c = $("days").closest(".clock"); if (c) c.classList.toggle("urgent", DAYS <= 5); };', "tick");
+  rep('DAYS = 90; $("days").textContent = "90";', 'DAYS = 90; $("days").textContent = "90"; { const c = $("days").closest(".clock"); if (c) c.classList.remove("urgent"); }', "clock reset");
+  // 10. The idea screen names the step and reads as an example, not a confirmation.
+  rep('caption("Step " + (i + 1) + " · " + s.name, "What would you have AI do here?", [], s.idea ? "Pick this one, or say your own." : "");',
+      'caption("Step " + (i + 1) + " · " + s.name, s.name + ": what would AI do here?", [], s.idea ? "Here\'s one idea, or type yours." : "");', "idea screen");
+  // 11. The strategy question.
+  rep('q: "What\'s your AI goal, in a line people across the company could repeat?"', 'q: "What\'s your AI goal? Say it in one line anyone in the company could repeat."', "strategy question");
+  // 12. The finance setup line.
+  rep('scene: "You lead finance. The board has asked what the AI licenses returned, and the budget is where they expect to see it."',
+      'scene: "You lead finance. The board wants to know what the AI licenses returned, and they expect to see it in the budget."', "finance line");
+  // 13. Say what AI-native means.
+  rep('The support system smooths out the barriers to going AI-native.");', 'The support system smooths out the barriers to going AI-native. AI-native means AI is built into how the work runs, with people still in the loop.");', "AI-native");
   // 6. The invite panel and the share card, just above the map's buttons.
   const acts = '    el("div", { class: "acts" },\n      DL ? el("button"';
   once(text, acts, "map actions");
@@ -242,14 +290,17 @@ function constBlock(text, name) {
   throw new Error(`could not read ${name}`);
 }
 const ctx = {};
-vm.runInNewContext(["BKEYS", "BAR", "MEANS", "LOOKS", "TOPICS"].map((n) => constBlock(js, n)).join("\n") + "\nthis.out = { BKEYS, BAR, MEANS, LOOKS, TOPICS: TOPICS.map(t => ({ id: t.id, name: t.name, q: t.q })) };", ctx);
+const patched = patch(js);
+// Read from the patched script, so the sorter sees the questions as the executive now sees them.
+vm.runInNewContext(["BKEYS", "BAR", "MEANS", "LOOKS", "TOPICS"].map((n) => constBlock(patched, n)).join("\n") + "\nthis.out = { BKEYS, BAR, MEANS, LOOKS, TOPICS: TOPICS.map(t => ({ id: t.id, name: t.name, q: t.q })) };", ctx);
 const content = ctx.out;
 if (content.BKEYS.join() !== "governance,connectivity,coordination,literacy,process") throw new Error("unexpected BKEYS in v13");
 
 const banner = (what) => `/* GENERATED by scripts/extract-prototype.mjs from reference/prototype-v13.html. ${what} Do not edit; re-run the script. */\n`;
-write("src/roi/roi.css", banner("Styles, verbatim apart from asset paths.") + HOST + css);
-write("src/roi/markup.ts", banner("Body markup, verbatim apart from asset paths.") + "export const MARKUP: string = " + JSON.stringify(markup) + ";\n");
-write("public/roi/engine.js", banner("The prototype's script, verbatim apart from the phase 2 patches listed in the script.") + patch(js));
+write("src/roi/roi.css", banner("Styles, verbatim apart from asset paths, plus the fixes at the end.") + HOST + css + FIXES_CSS);
+if (markup.split(COUNTDOWN_OLD).length !== 2) throw new Error("countdown label not found exactly once in v13");
+write("src/roi/markup.ts", banner("Body markup, verbatim apart from asset paths and the countdown label.") + "export const MARKUP: string = " + JSON.stringify(markup.replace(COUNTDOWN_OLD, COUNTDOWN_NEW)) + ";\n");
+write("public/roi/engine.js", banner("The prototype's script, verbatim apart from the patches listed in the script.") + patched);
 write("src/server/sorter/content.generated.mjs", banner("Melissa's barrier copy, read from the prototype.") + "export const CONTENT = " + JSON.stringify(content, null, 2) + ";\n");
 
 console.log(`extract-prototype: ${ASSETS.length} assets, ${css.length} chars of CSS, ${markup.length} chars of markup, ${js.length} chars of script.`);

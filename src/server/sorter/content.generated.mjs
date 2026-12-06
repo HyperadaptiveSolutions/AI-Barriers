@@ -42,7 +42,7 @@ export const CONTENT = {
     {
       "id": "strategy",
       "name": "Your AI strategy",
-      "q": "What's your AI goal, in a line people across the company could repeat?"
+      "q": "What's your AI goal? Say it in one line anyone in the company could repeat."
     }
   ]
 };
