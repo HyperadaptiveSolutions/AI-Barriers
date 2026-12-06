@@ -241,7 +241,10 @@ test('I2 the map arrives by email within one minute and matches the on-screen ma
   // The walk may have finished minutes before this test runs (cached), so time it from the lead row:
   // Resend accepted the email within a minute of the lead, and it shows delivered within a minute of now.
   let e = null; const until = Date.now() + 60e3;
-  do { e = (await api('/api/admin/email/' + lead.email_id, { admin: true })).json.email; if (e && e.last_event === 'delivered') break; await new Promise(res => setTimeout(res, 3000)); } while (Date.now() < until);
+  // The app's Resend key can only send, so CI reads delivery with its own full-access key (GitHub secret RESEND_READ_KEY).
+  assert.ok(process.env.ROI_RESEND_READ_KEY, 'ROI_RESEND_READ_KEY is not set (GitHub secret RESEND_READ_KEY)');
+  const getEmail = async id => { const res = await fetch('https://api.resend.com/emails/' + id, { headers: { authorization: 'Bearer ' + process.env.ROI_RESEND_READ_KEY } }); return res.ok ? res.json() : null; };
+  do { e = await getEmail(lead.email_id); if (e && e.last_event === 'delivered') break; await new Promise(res => setTimeout(res, 3000)); } while (Date.now() < until);
   assert.ok(e, 'positive control: Resend knows this email');
   assert.ok(Date.parse(e.created_at) - Date.parse(lead.created_at) < 60e3, 'sent more than a minute after the map');
   assert.equal(e.last_event, 'delivered', 'not delivered: ' + e.last_event);

@@ -66,6 +66,7 @@ jobs:
         env:
           ROI_URL: ${{ steps.target.outputs.url }}/?x-vercel-protection-bypass=${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}&x-vercel-set-bypass-cookie=true
           ROI_ADMIN_SECRET: ${{ secrets.ADMIN_SECRET }}
+          ROI_RESEND_READ_KEY: ${{ secrets.RESEND_READ_KEY }}
       - name: Golden set (G1 to G5) through the deploy's /api/sort
         if: always()
         run: |
