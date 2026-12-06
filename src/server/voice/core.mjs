@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 
 /** Melissa's clone in ElevenLabs ("Melissa Clone", chosen by her Dec 6). Flippable with VOICE_ID. */
 export const DEFAULT_VOICE = "KuFcUre8cJvblz9CHKun";
-/** Lines built from their answers: lowest latency, lowest price per character. */
-export const DEFAULT_LIVE_MODEL = "eleven_flash_v2_5";
+/** Lines built from their answers. Melissa, Dec 6: Flash sounded too different from the recordings, so v4 Turbo. */
+export const DEFAULT_LIVE_MODEL = "eleven_v4_turbo";
 /** Fixed lines, recorded once: ElevenLabs' current top model. Melissa confirms by ear. */
 export const DEFAULT_STUDIO_MODEL = "eleven_v4";
 export const FALLBACK_MODEL = "eleven_flash_v2_5";

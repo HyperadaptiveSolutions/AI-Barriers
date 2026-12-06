@@ -203,3 +203,17 @@ button { cursor: pointer; }
 @keyframes roiUrgent { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 .clock.urgent b { color: var(--pink); animation: roiUrgent 1s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .clock.urgent b { animation: none; } }
+/* Melissa's tweak round, Dec 6 */
+.composer textarea::placeholder { font-size: .85rem; }
+.prog { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; font-size: .82rem; font-weight: 600; color: var(--soft); }
+.prog .bar { flex: 1; max-width: 240px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.2); overflow: hidden; } .prog .bar i { display: block; height: 100%; background: var(--cyan); transition: width .3s; }
+.dl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 14px; } .dl .fine { font-size: .78rem; color: var(--soft); max-width: 34rem; }
+.sel { width: 100%; font: inherit; font-size: 1.02rem; padding: 12px 14px; border-radius: 12px; border: 2px solid var(--act); background: #fff; color: var(--text); }
+.fld1 { flex: none; }
+.nonerow { display: flex; flex-direction: column; } .nonerow .btn.chk { width: 100%; }
+.invbox { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 4px; line-height: 1.4; cursor: pointer; } .invbox input { width: 20px; height: 20px; margin-top: 2px; flex-shrink: 0; accent-color: var(--act); }
+.invmore { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 4px; } .ifld { display: flex; flex-direction: column; gap: 6px; }
+.ifld input { font: inherit; font-size: 1rem; padding: 12px 14px; border-radius: 12px; border: 2px solid var(--act); background: #fff; color: var(--text); }
+.map .bookp { margin-top: 14px; } .map a.book { display: inline-flex; }
+.map .share .post { margin: 6px 0 10px; } .map .share .acts { flex-wrap: wrap; }
+.map .q a { color: var(--act); font-weight: 600; }

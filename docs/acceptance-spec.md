@@ -67,6 +67,13 @@ Tests to add for format 4: a session code groups the solo runs, the facilitator 
 - J2 "Voice off" stops speech at once and stays off for the run.
 - J3 The mic turns speech into text in the answer box.
 
+Melissa's tweak round (Dec 6, 2026):
+- K1 Back returns to the screen before, on every screen, and the run carries on.
+- K2 Every tick-box screen offers "None of the above", and it clears the others.
+- K3 The email screen can send the simulation to two people, and the map still shows.
+- K4 The map downloads as a branded PDF, and "What clears it" links to the offering.
+- K5 The model can be downloaded with its CC BY credit, and progress shows through the diagnostic.
+
 ## Open decisions that change the tests
 - Voice provider for the live site.
 - Map before or after the email ask.

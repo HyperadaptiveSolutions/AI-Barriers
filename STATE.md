@@ -2,6 +2,14 @@
 
 Read this at the start of every session. Update it before you finish.
 
+## December 6, 2026 (evening): Melissa's tweak round (branch claude/project-thread-1itj41, not merged)
+- Live voice lines on `eleven_v4_turbo` (Flash stays as the fallback).
+- Her copy changes; Back on every screen (replays the run silently, sorter results cached); "Step i of n" progress from the model screen to the email screen; "None of the above" on every tick-box screen (its own row, not a barrier box); model PDF download with CC BY credit (public/downloads).
+- First move: a select box, then "Why X first?" in their words. Map shows "X: their words".
+- Ending: email + optional "send it to up to two people" (POST /api/invite/send, emails the person's own codes, names the sender), then the map, with offering links in "What clears it", a branded PDF (POST /api/map/pdf, pdfkit, Aileron TTF in src/server/map/assets), and share buttons (LinkedIn, X, email, copy) on the map page.
+- Tests: K1 to K5 (acceptance) and tests/rules/invite-email.test.js. Rules 93/93 locally.
+- Draft copy awaiting Melissa: detour note, "Why X first?", invite checkbox and labels, invite email, "Download your map (PDF)", placement of "The people in the room...". Knowledge Engine has no offering link yet.
+
 ## December 5, 2026: seed commit
 - Nothing is built. This repository holds the constitution, the spec, the tests and the approved prototype.
 - `tests/acceptance/roi.acceptance.test.js`: 24 tests. 16 pass against `reference/prototype-v13.html`. 8 are marked todo (H1 to H8, the invite gate).

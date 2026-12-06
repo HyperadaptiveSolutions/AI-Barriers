@@ -24,10 +24,11 @@ async function walk(browser, { level, mode, have, domain = 2 }) {
     await p.waitForTimeout(250);
     const text = await p.evaluate(() => document.querySelector("main").innerText);
     if (await vis(".map")) { await p.waitForTimeout(800); break; }
+    if (await vis("#firstpick")) { if (mode === "type") { await p.selectOption("#firstpick", { index: 1 }); await p.click("#controls .btn.primary"); } else await p.click("#controls .acts .lnk"); continue; }
     if (await vis(".fld input")) { for (const el of await p.locator(".fld input").all()) await el.fill((await el.getAttribute("type")) === "email" ? EMAIL : NAME); await p.click("#controls .btn.primary"); }
     else if (await vis(".sx")) { const k = { yes: 0, part: 1, no: 2 }[have[sx++] || "no"]; await p.locator("#controls .acts .btn").nth(k).click(); }
     else if (await vis("#field")) { typed++;
-      if (mode === "type" && /Which structure do you stand up first/.test(text)) { await p.fill("#field", TYPED[2]); await p.press("#field", "Enter"); }
+      if (mode === "type" && /Which structure do you stand up first|Why .+ first\?/.test(text)) { await p.fill("#field", TYPED[2]); await p.press("#field", "Enter"); }
       else if (mode === "type" && typed % 2 === 1) { await p.fill("#field", typed === 1 ? TYPED[0] : TYPED[1]); await p.press("#field", "Enter"); }
       else if (await vis("#controls > .btn.chk")) { await p.locator("#controls > .btn.chk").nth(typed % 3).click(); await p.click("#controls > .btn.primary"); }
       else await p.locator("#controls > .btn").nth(0).click(); }

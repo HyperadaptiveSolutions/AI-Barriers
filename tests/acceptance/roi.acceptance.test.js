@@ -63,11 +63,13 @@ async function walk({ level = 1, mode = 'chip', width = 1280, have = ['no', 'no'
       cards: document.querySelectorAll('#line:not([hidden]) .stn').length, model: !!document.querySelector('.model img') }));
     screens.push(snap);
     if (await vis('.map')) { reached = true; break; }
+    // Dec 6: the first structure is a select box, then "Why ... first?" in their own words. The chip run decides with its team.
+    if (await vis('#firstpick')) { if (mode === 'type') { await p.selectOption('#firstpick', { index: 1 }); await p.click('#controls .btn.primary'); } else await p.click('#controls .acts .lnk'); continue; }
     if (await vis('.fld input')) { for (const el of await p.locator('.fld input').all()) await el.fill((await el.getAttribute('type')) === 'email' ? email : 'Dana'); await p.click('#controls .btn.primary'); }
     else if (await vis('.sx')) { const k = { yes: 0, part: 1, no: 2 }[have[sx++] || 'no']; await p.locator('#controls .acts .btn').nth(k).click(); }
     else if (await vis('#field')) { typed++;
       // Phase 4: the typed run also types its first move, so I1 has one to check.
-      if (mode === 'type' && /Which structure do you stand up first/.test(snap.text)) { await p.fill('#field', 'Stand up an AI Council, owned by the COO'); await p.press('#field', 'Enter'); }
+      if (mode === 'type' && /Which structure do you stand up first|Why .+ first\?/.test(snap.text)) { await p.fill('#field', 'Stand up an AI Council, owned by the COO'); await p.press('#field', 'Enter'); }
       else if (mode === 'type' && typed % 2 === 1) { await p.fill('#field', typed === 1 ? 'We gave everyone a license and ran lunch and learns' : 'Use AI to draft it from last year'); await p.press('#field', 'Enter'); }
       else if (await vis('#controls > .btn.chk')) { await p.locator('#controls > .btn.chk').nth(typed % 3).click(); await p.click('#controls > .btn.primary'); }
       else await p.locator('#controls > .btn').nth(0).click(); }
@@ -155,7 +157,7 @@ test('D3 a typed answer lands on the map', async () => {
 test('E1 voice reads the whole screen, in conversation', async () => {
   const sp = (await exec()).spoken; assert.ok(sp.length > 10, 'voice did not speak');
   const has = re => assert.ok(sp.some(t => re.test(t)), 'never spoken: ' + re);
-  has(/In the 1990s, we put a PC on everybody's desk\. And when we rolled out/); has(/Who should we send your map to\? Your name and company/);
+  has(/In the 1990s, we put a PC on everybody's desk\. And when we rolled out/); has(/Who should we send your map to\?/); // Melissa, Dec 6: the line about name and company is removed
   has(/Here's what changes\./); has(/simple but not easy/); assert.ok(!sp.some(t => /—/.test(t)));
 });
 test('F1 no sideways scroll on a phone, and the 850px panel gets the desktop layout', async () => {
@@ -288,8 +290,11 @@ const nextScreen = async p => {
   for (let i = 0; i < 40; i++) {
     const v = async sel => (await p.locator(sel).count()) > 0;
     if (await v('.pk:visible')) return p.locator('.pk:visible').first().click();
+    if (await v('#firstpick:visible')) { await p.selectOption('#firstpick', { index: 1 }); return p.click('#controls .btn.primary'); }
     if (await v('#field:visible')) { await p.fill('#field', 'Security reviews every request'); return p.press('#field', 'Enter'); }
     if (await v('.fld input:visible')) { for (const el of await p.locator('.fld input:visible').all()) await el.fill((await el.getAttribute('type')) === 'email' ? 'dana+voice@example.com' : 'Dana'); return p.click('#controls .btn.primary'); }
+    // A tick-box screen with nothing ticked: tick the first box, so the walk meets a barrier and reaches the end.
+    if (await v('#controls .btn.chk:visible') && !(await v('#controls .btn.chk[aria-checked="true"]'))) await p.locator('#controls .btn.chk:visible:not(.none)').first().click();
     if (await v('#controls .btn.primary:visible')) return p.locator('#controls .btn.primary:visible').first().click();
     if (await v('#controls .btn:visible')) return p.locator('#controls .btn:visible').first().click();
     await p.waitForTimeout(250);
@@ -337,5 +342,82 @@ test('J3 the mic turns speech into text in the answer box', { skip: voiceLive },
     assert.ok(await p.locator('#mic').isVisible(), 'the mic button shows where the browser can take dictation');
     await p.click('#mic'); await p.waitForTimeout(400);
     assert.equal(await p.inputValue('#field'), 'Security reviews every request');
+  } finally { await b.close(); }
+});
+
+// ---------- K. Melissa's tweak round, Dec 6. Written before the screens changed. ----------
+async function livePage(init) {
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 860 } });
+  await p.addInitScript(() => { window.__voiceDry = true; }); if (init) await p.addInitScript(init);
+  await p.goto(withQuery(pageUrl, 'invite=' + await freshCode())); await p.waitForTimeout(800); return { b, p };
+}
+const say = p => p.locator('#say').innerText();
+async function driveTo(p, until, max = 80) { for (let i = 0; i < max; i++) { if (await until()) return true; await nextScreen(p); await p.waitForTimeout(300); } return until(); }
+test('K1 Back returns to the screen before, on every screen, and the run carries on', { skip: voiceLive }, async () => {
+  const { b, p } = await livePage();
+  try {
+    assert.equal(await p.locator('#goback').isVisible(), false, 'no Back on the opening screen');
+    await nextScreen(p); await p.waitForTimeout(300); const setup = await say(p);
+    await nextScreen(p); await p.waitForTimeout(300); assert.notEqual(await say(p), setup, 'positive control: moved on');
+    await p.click('#goback'); await p.waitForTimeout(300); assert.equal(await say(p), setup, 'Back shows the screen before');
+    // Deeper: answer the first conversation, then go Back to its question.
+    assert.ok(await driveTo(p, async () => /How did you roll AI out/.test(await say(p))), 'positive control: reached the first question');
+    await nextScreen(p); await p.locator('#controls .btn.chk').first().waitFor({ timeout: 30000 });
+    assert.doesNotMatch(await say(p), /How did you roll AI out/, 'positive control: moved past the question');
+    await p.click('#goback'); await p.waitForTimeout(500);
+    assert.match(await say(p), /How did you roll AI out/, 'Back from the sorter screen returns to the question');
+    assert.match(await p.locator('#days').innerText(), /^\d+$/);
+    assert.ok(await driveTo(p, async () => p.locator('.map').isVisible(), 150), 'the run still reaches the map after going back');
+    assert.ok(await p.locator('#goback').isVisible(), 'Back is on the map too');
+  } finally { await b.close(); }
+});
+test('K2 every tick-box screen offers "None of the above", and it clears the others', { skip: voiceLive }, async () => {
+  const { b, p } = await livePage();
+  try {
+    assert.ok(await driveTo(p, async () => /How did you roll AI out/.test(await say(p))));
+    await p.fill('#field', 'Security reviews every request and IT owns it'); await p.press('#field', 'Enter');
+    assert.ok(await driveTo(p, async () => (await p.locator('#controls .btn.chk.none').count()) > 0, 40), 'no "None of the above" on the confirm screen');
+    const none = p.locator('#controls .btn.chk.none'); assert.match(await none.innerText(), /None of the above/);
+    await none.click();
+    assert.equal(await p.locator('#controls .btn.chk[aria-checked="true"]:not(.none)').count(), 0, 'None clears every other box');
+    assert.equal(await none.getAttribute('aria-checked'), 'true');
+    await p.click('#controls .btn.primary'); await p.waitForTimeout(500);
+    assert.match(await say(p), /isn't where your return is stuck/, 'none of the above means no barrier from that answer');
+  } finally { await b.close(); }
+});
+test('K3 the email screen can send the simulation to two people, and the map still shows', { skip: voiceLive }, async () => {
+  const { b, p } = await livePage(); const sent = [];
+  p.on('request', r => { if (r.url().endsWith('/api/invite/send')) sent.push(JSON.parse(r.postData())); });
+  try {
+    assert.ok(await driveTo(p, async () => (await p.locator('#f_inv').count()) > 0, 200), 'positive control: reached the email screen');
+    assert.equal(await p.locator('#f_inv1').isVisible(), false, 'the two fields wait for the checkbox');
+    await p.fill('#f_email', 'dana+k3@example.com'); await p.check('#f_inv');
+    assert.equal(await p.locator('#f_inv1').isVisible(), true);
+    await p.fill('#f_inv1', 'avery+k3@example.com'); await p.fill('#f_inv2', 'sam+k3@example.com');
+    await p.click('#controls .btn.primary');
+    await p.locator('.map').waitFor({ timeout: 20000 }); await p.waitForTimeout(1500);
+    assert.deepEqual(sent.map(x => x.emails), [['avery+k3@example.com', 'sam+k3@example.com']]);
+  } finally { await b.close(); }
+});
+test('K4 the map downloads as a branded PDF', { skip: voiceLive }, async () => {
+  const { b, p } = await livePage();
+  try {
+    assert.ok(await driveTo(p, async () => p.locator('.map').isVisible(), 200), 'positive control: reached the map');
+    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), p.click('#mappdf')]);
+    const buf = fs.readFileSync(await dl.path()); assert.equal(buf.slice(0, 5).toString(), '%PDF-'); assert.ok(buf.length > 20000, 'a real document, with the logo and fonts');
+    // What clears it links to the offering.
+    const links = await p.locator('.map .mrows a').evaluateAll(a => a.map(x => x.href));
+    assert.ok(links.length > 0 && links.every(h => h.startsWith('https://hyperadaptive.solutions/programs/')), 'offering links: ' + links.join(' '));
+  } finally { await b.close(); }
+});
+test('K5 the model can be downloaded, with its CC BY credit, and progress shows through the diagnostic', { skip: voiceLive }, async () => {
+  const { b, p } = await livePage(); const steps = [];
+  try {
+    assert.ok(await driveTo(p, async () => { const v = await p.locator('#prog').isVisible(); if (v) steps.push(await p.locator('#prog .t').innerText()); return (await p.locator('.dl a').count()) > 0; }, 150), 'no model download');
+    const a = p.locator('.dl a'); assert.match(await a.innerText(), /Download the Hyperadaptive Model/); assert.match(await p.locator('.dl').innerText(), /CC BY 4\.0/);
+    const res = await p.request.get(new URL(await a.getAttribute('href'), p.url()).toString()); assert.equal(res.status(), 200); assert.equal((await res.body()).slice(0, 5).toString(), '%PDF-');
+    assert.ok(steps.length > 0, 'positive control: progress was visible'); assert.match(steps[0], /^Step 1 of \d+$/);
+    assert.ok(await driveTo(p, async () => (await p.locator('#f_inv').count()) > 0, 150));
+    const t = await p.locator('#prog .t').innerText(), [, i, n] = t.match(/Step (\d+) of (\d+)/); assert.equal(i, n, 'the email screen is the last step: ' + t);
   } finally { await b.close(); }
 });

@@ -94,6 +94,20 @@ const FIXES_CSS = `
 @keyframes roiUrgent { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 .clock.urgent b { color: var(--pink); animation: roiUrgent 1s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .clock.urgent b { animation: none; } }
+/* Melissa's tweak round, Dec 6 */
+.composer textarea::placeholder { font-size: .85rem; }
+.prog { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; font-size: .82rem; font-weight: 600; color: var(--soft); }
+.prog .bar { flex: 1; max-width: 240px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.2); overflow: hidden; } .prog .bar i { display: block; height: 100%; background: var(--cyan); transition: width .3s; }
+.dl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 14px; } .dl .fine { font-size: .78rem; color: var(--soft); max-width: 34rem; }
+.sel { width: 100%; font: inherit; font-size: 1.02rem; padding: 12px 14px; border-radius: 12px; border: 2px solid var(--act); background: #fff; color: var(--text); }
+.fld1 { flex: none; }
+.nonerow { display: flex; flex-direction: column; } .nonerow .btn.chk { width: 100%; }
+.invbox { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 4px; line-height: 1.4; cursor: pointer; } .invbox input { width: 20px; height: 20px; margin-top: 2px; flex-shrink: 0; accent-color: var(--act); }
+.invmore { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 4px; } .ifld { display: flex; flex-direction: column; gap: 6px; }
+.ifld input { font: inherit; font-size: 1rem; padding: 12px 14px; border-radius: 12px; border: 2px solid var(--act); background: #fff; color: var(--text); }
+.map .bookp { margin-top: 14px; } .map a.book { display: inline-flex; }
+.map .share .post { margin: 6px 0 10px; } .map .share .acts { flex-wrap: wrap; }
+.map .q a { color: var(--act); font-weight: 600; }
 `;
 // The countdown label (Melissa approved, Dec 5).
 const COUNTDOWN_OLD = "days until the board asks <br>what AI returned";
@@ -109,6 +123,13 @@ const COUNTDOWN_NEW = "days until the board asks: <br>what's the ROI on AI?";
 // typical answers as tick boxes. Every screen string below already exists in
 // v13, except the follow-up question, which Melissa chose on 2026-12-05.
 const CLASSIFY_NEW = `async function sortVia(t, said) {
+  const ck = t.id + "\\n" + said;
+  if (SORTED.has(ck)) return SORTED.get(ck);
+  const r = await sortVia0(t, said);
+  SORTED.set(ck, r);
+  return r;
+}
+async function sortVia0(t, said) {
   try {
     const res = await alive(fetch("/api/sort", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ topic: t.id, answer: said.slice(0, 900) }) }));
     if (!res.ok) return { result: "fallback" };
@@ -137,20 +158,22 @@ async function classify(t, said) {
   if (r.result === "fallback") {
     const on = new Set();
     caption(t.name, "Which of these does that run into?", [], "You said: " + said);
-    return alive(new Promise(res => {
+    return user(new Promise(res => {
       c.className = "controls card";
       c.replaceChildren(el("p", { class: "lbl", text: "Tick every one that fits. Most answers touch more than one." }),
         ...t.opts.map((o, i) => { const bt = el("button", { class: "btn chk", type: "button", role: "checkbox", "aria-checked": "false", onclick: () => { if (on.has(i)) on.delete(i); else on.add(i); bt.setAttribute("aria-checked", String(on.has(i))); } }, el("i", { "aria-hidden": "true" }), el("span", { text: o[0] })); return bt; }),
         el("button", { class: "btn primary", type: "button", text: "Those are the ones", onclick: () => { c.replaceChildren(); c.className = "controls"; res(uniq([...on].sort().flatMap(i => t.opts[i][1]))); } }));
+      addNone(c);
     }));
   }
   const on = new Set(r.barriers);
   caption(t.name, on.size ? "Here's my read of that. Change it if I'm off." : "Which of these does that run into?", [], "You said: " + said);
-  return alive(new Promise(res => {
+  return user(new Promise(res => {
     c.className = "controls card";
     c.replaceChildren(el("p", { class: "lbl", text: "Tick every one that fits. Most answers touch more than one." }),
       ...BKEYS.map(b => { const bt = el("button", { class: "btn chk", type: "button", role: "checkbox", "aria-checked": String(on.has(b)), onclick: () => { if (on.has(b)) on.delete(b); else on.add(b); bt.setAttribute("aria-checked", String(on.has(b))); } }, el("i", { "aria-hidden": "true" }), el("span", {}, BAR[b], el("small", { text: MEANS[b] }))); return bt; }),
       el("button", { class: "btn primary", type: "button", text: "Those are the ones", onclick: () => { c.replaceChildren(); c.className = "controls"; res(BKEYS.filter(b => on.has(b))); } }));
+    addNone(c);
   }));
 }
 `;
@@ -207,13 +230,16 @@ $("restart").before(BACK);
 function syncBack() { BACK.hidden = !(G && G.resume != null); }
 BACK.addEventListener("click", () => {
   if (!G || G.resume == null) return;
-  const k = G.resume; G.resume = null; BACK.hidden = true;
+  const k = G.resume; LOG.push({ __jump: k }); jumpTable(k);
+});
+function jumpTable(k) {
+  G.resume = null; BACK.hidden = true;
   start(() => {
     $("stations").classList.remove("list", "today"); $("line").hidden = true; $("aside").replaceChildren();
     $("controls").replaceChildren(); $("controls").className = "controls"; put();
     return k < TOPICS.length ? topics(k) : execTally();
   });
-});
+}
 /* Phase 4: capture and delivery (I1 to I3). Copy drafted in Melissa's voice, Dec 6. */
 const BOOK_URL = "https://cal.com/melissa.m.reeve/roi-map";
 function bookHref() {
@@ -244,8 +270,135 @@ function programsPanel() {
     el("ul", { class: "how" }, PROGRAMS.map(([k, name, href]) => el("li", {}, k + ": ", el("a", { href, target: "_blank", rel: "noopener", text: name })))));
 }
 function sharePanel() {
-  // Carries none of their answers and not their name (R6, H5).
-  return el("div", { class: "say2" }, el("h3", { text: "Share this" }), el("p", { text: "It took me 12 minutes to see what's holding up our AI return. Worth it. It's invite only, so ask me for a link." }));
+  // Carries none of their answers and not their name (R6, H5). Melissa's approved card is the starter post (Dec 6).
+  const post = "It took me 12 minutes to see what's holding up our AI return. Worth it. It's invite only, so ask me for a link.";
+  const note = el("p", { class: "fine", "aria-live": "polite" }), enc = encodeURIComponent(post);
+  const go = (label, href) => el("a", { class: "btn", href, target: "_blank", rel: "noopener", text: label });
+  return el("div", { class: "say2 share" }, el("h3", { text: "Share this" }), el("p", { class: "post", text: post }),
+    el("div", { class: "acts" },
+      go("Share on LinkedIn", "https://www.linkedin.com/feed/?shareActive=true&text=" + enc),
+      go("Share on X", "https://twitter.com/intent/tweet?text=" + enc),
+      go("Email it", "mailto:?subject=" + encodeURIComponent("Finding the ROI in AI") + "&body=" + enc),
+      el("button", { class: "btn", type: "button", text: "Copy the post", onclick: () => { try { navigator.clipboard.writeText(post).then(() => { note.textContent = "Copied."; }).catch(() => {}); } catch (e) {} } })),
+    note);
+}
+`;
+
+// ---------- Melissa's tweak round, Dec 6 (after the voice review) ----------
+// Copy marked "Melissa" is hers, word for word. Copy marked "draft" was written in her voice and flagged for her check.
+const TWEAKS_JS = `
+/* Melissa's tweak round, Dec 6. */
+/* Back on every screen. Every answer the person gives is logged. Back replays the run from the start with all
+   but the last answer, instantly and silently, so the screens, the countdown and the map stay exactly as the
+   flow builds them. The sorter's answers are cached, so a replay never asks it again. */
+let LOG = [], REPLAY = null, INRUN = false;
+const SORTED = new Map();
+const replaying = () => !!(REPLAY && REPLAY.length);
+function user(p) {
+  if (replaying()) {
+    const v = REPLAY.shift();
+    if (v && v.__jump != null) { LOG.push(v); syncGoBack(); jumpTable(v.__jump); return new Promise(() => {}); }
+    LOG.push(v); syncGoBack(); return Promise.resolve(v);
+  }
+  return alive(p).then(v => { LOG.push(v); syncGoBack(); return v; });
+}
+const GOBACK = el("button", { class: "txt", id: "goback", type: "button", hidden: true, text: "\\u2190 Back" });
+$("voice").before(GOBACK);
+function syncGoBack() { GOBACK.hidden = !(INRUN && LOG.length > 0); }
+GOBACK.addEventListener("click", () => {
+  if (!LOG.length) return;
+  REPLAY = LOG.slice(0, -1);
+  if (TTS) TTS.stop().catch(() => {});
+  $("stations").classList.remove("list", "today"); $("aside").replaceChildren(); $("strip").hidden = false;
+  opening();
+});
+/* Progress through the diagnostic: from the PC story to the map, "Step 3 of 12". */
+const PROG_EL = el("div", { class: "prog", id: "prog", hidden: true }, el("span", { class: "t" }), el("span", { class: "bar" }, el("i")));
+$("cols").before(PROG_EL);
+let PROG = null;
+function progStart() {
+  const hit = BKEYS.some(h => whats(h).length);
+  const ns = G.level !== "exec" || (!G.star && !G.stalls.some(x => x.what === "your AI strategy") && !G.open.length);
+  PROG = { i: 0, n: 9 + (hit ? 3 : 0) + (ns ? 2 : 0) + 2 };
+}
+function progStep(skip = 0) {
+  if (!PROG) { PROG_EL.hidden = true; return; }
+  PROG.i = Math.min(PROG.n, PROG.i + 1 + skip);
+  PROG_EL.hidden = false; PROG_EL.querySelector(".t").textContent = "Step " + PROG.i + " of " + PROG.n;
+  PROG_EL.querySelector("i").style.width = Math.round(100 * PROG.i / PROG.n) + "%";
+}
+function progEnd() { PROG = null; PROG_EL.hidden = true; }
+/* None of the above, on every tick-box screen (Melissa). Ticking it clears the others; ticking another clears it. */
+function addNone(c) {
+  const boxes = [...c.querySelectorAll(".btn.chk")], prim = c.querySelector(".btn.primary");
+  const none = el("button", { class: "btn chk none", type: "button", role: "checkbox", "aria-checked": "false" }, el("i", { "aria-hidden": "true" }), el("span", { text: "None of the above" }));
+  none.addEventListener("click", () => { boxes.filter(b => b.getAttribute("aria-checked") === "true").forEach(b => b.click()); none.setAttribute("aria-checked", "true"); });
+  boxes.forEach(b => b.addEventListener("click", () => { if (b.getAttribute("aria-checked") === "true") none.setAttribute("aria-checked", "false"); }));
+  /* Its own row: an action, not a barrier, so it is not one of the barrier boxes. */
+  const row = el("div", { class: "nonerow" }, none);
+  if (prim) prim.before(row); else c.append(row);
+}
+/* The model download (Melissa): the PDF she supplied, with its CC BY attribution. */
+const modelDl = () => el("p", { class: "dl" }, el("a", { class: "btn", href: "/downloads/Hyperadaptive-Model-CC-BY-4.0.pdf", download: "Hyperadaptive-Model-CC-BY-4.0.pdf", text: "Download the Hyperadaptive Model" }),
+  el("span", { class: "fine", text: "\\u00a9 2026 Melissa M. Reeve. Licensed CC BY 4.0. Attribution: Melissa M. Reeve, Hyperadaptive Solutions, hyperadaptive.solutions/model" }));
+/* The first structure: a select box, then why, in their own words (Melissa). */
+function selectOne(opts, skipLabel) {
+  return user(new Promise(res => {
+    const c = $("controls"); c.className = "controls card"; const err = el("p", { class: "err", role: "alert" });
+    const sel = el("select", { id: "firstpick", class: "sel", "aria-label": "Your first structure" }, el("option", { value: "", text: "Choose a structure" }), ...opts.map(o => el("option", { value: o, text: o })));
+    const done = v => { c.replaceChildren(); c.className = "controls"; res(v); };
+    c.replaceChildren(sel, err, el("button", { class: "btn primary", type: "button", text: "Next", onclick: () => { if (sel.value) done(sel.value); else err.textContent = "Choose one, or decide it with your team."; } }),
+      el("div", { class: "acts" }, el("button", { class: "lnk", type: "button", text: skipLabel, onclick: () => done("") })));
+  }));
+}
+/* The email screen (Melissa): their email, then an optional invite to up to two people, on the same screen. */
+function emailForm() {
+  return user(new Promise(res => {
+    const c = $("controls"); c.className = "controls card"; const err = el("p", { class: "err", role: "alert" });
+    const okEmail = v => /^\\S+@\\S+\\.\\S+$/.test(v);
+    const mine = el("input", { id: "f_email", type: "email", autocomplete: "email" });
+    const box = el("input", { id: "f_inv", type: "checkbox" });
+    const a = el("input", { id: "f_inv1", type: "email", autocomplete: "off" }), b = el("input", { id: "f_inv2", type: "email", autocomplete: "off" });
+    const more = el("div", { class: "invmore", hidden: true }, el("div", { class: "ifld" }, el("label", { class: "lbl", for: "f_inv1", text: "Their work email" }), a), el("div", { class: "ifld" }, el("label", { class: "lbl", for: "f_inv2", text: "Their work email (optional)" }), b));
+    box.addEventListener("change", () => { more.hidden = !box.checked; if (box.checked) a.focus(); });
+    const go = () => {
+      const e = mine.value.trim(); if (!okEmail(e)) { err.textContent = "Enter an email address, such as name@company.com."; mine.focus(); return; }
+      const inv = box.checked ? [a.value.trim(), b.value.trim()].filter(Boolean) : [];
+      if (inv.some(x => !okEmail(x))) { err.textContent = "Check the email addresses for the people you're inviting."; return; }
+      if (inv.some(x => x.toLowerCase() === e.toLowerCase())) { err.textContent = "Invite someone other than yourself."; return; }
+      c.replaceChildren(); c.className = "controls"; res({ email: e, invite: inv });
+    };
+    [mine, a, b].forEach(i => i.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); go(); } }));
+    c.replaceChildren(el("div", { class: "fld fld1" }, el("label", { class: "lbl", for: "f_email", text: "Work email" }), mine),
+      el("label", { class: "invbox", for: "f_inv" }, box, el("span", { text: "This simulation is invite only. Would you like to send it to up to two other people?" })),
+      more, err, el("button", { class: "btn primary", type: "button", text: "Show me my map", onclick: go }));
+  }));
+}
+let INV_SENT = null;
+function sendInvites() {
+  const to = (G.inviteTo || []).filter(Boolean); if (!to.length || !INVITES || INV_SENT) return;
+  const p = G.person || {};
+  INV_SENT = postJSON("/api/invite/send", { emails: to, first: p.first || "", last: p.last || "", own: p.email || "" });
+}
+/* What clears it links to the offering (Melissa). The Knowledge Engine has no program of its own yet. */
+const OFFER = { "AI Councils": "https://hyperadaptive.solutions/programs/governance-network", "AI Leads": "https://hyperadaptive.solutions/programs/ai-leads-accelerator", "AI Activation Hubs": "https://hyperadaptive.solutions/programs/activation-hub" };
+/* The branded PDF of the map (Melissa). */
+function pdfData(m) {
+  return { by: m.by, date: m.date, lead: m.lead, board: m.board, decision: m.decision,
+    rows: m.rows.map(r => ({ bar: BAR[r.h], means: MEANS[r.h], items: r.items.map(x => x.what.charAt(0).toUpperCase() + x.what.slice(1) + ". " + saidOf(x)), cost: r.cost, clear: r.clear, called: r.called, calledUrl: OFFER[r.called] || "", have: r.have, ex: r.ex ? r.ex[0] + ". " + r.ex[1] : "" })),
+    system: m.system.map(x => ({ name: x.name, text: x.text })), star: m.star, starNote: "There isn't one people can repeat yet. That's why every team picks its own direction.",
+    open: m.open, fine: [m.handled, m.untested].filter(Boolean).join(" "), programs: PROGRAMS.map(([k, name, href]) => ({ k, name, href })), book: bookHref() };
+}
+function pdfButton(m, status) {
+  return el("button", { class: "btn primary", type: "button", id: "mappdf", text: "Download your map (PDF)", onclick: async () => {
+    status.textContent = "Making your PDF\\u2026";
+    try {
+      const r = await fetch("/api/map/pdf", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(pdfData(m)) });
+      if (!r.ok) throw new Error(String(r.status));
+      const u = URL.createObjectURL(await r.blob()), a = el("a", { href: u, download: "roi-map.pdf" }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000);
+      status.textContent = "";
+    } catch (e) { status.textContent = "The PDF didn't come through. Copy the map as text instead."; }
+  } });
 }
 `;
 
@@ -308,6 +461,52 @@ function patch(text) {
   rep('el("p", { class: "fine", text: "Prototype: nothing was sent or saved. In the web app this map goes to " + (G.person.email || "your inbox") + ", and this is where you book." })),',
       'el("p", { class: "fine", text: "Your map is on its way to " + (G.person.email || "your inbox") + ". Want to talk it through? Book a time below." }),\n      el("p", {}, el("a", { class: "btn primary book", href: bookHref(), target: "_blank", rel: "noopener", text: "Book 30 minutes with Melissa" }))),', "map booking");
   rep('window.__roi = { G: () => G, S: () => S };', 'window.__roi = { G: () => G, S: () => S, mapText: () => mapText(mapData()) };', "test hook");
+  // ---------- Melissa's tweak round, Dec 6 ----------
+  text = text.replace("\n" + GATE_JS + "\ngate();\n})();", "\n" + GATE_JS + TWEAKS_JS + "\ngate();\n})();");
+  // Copy (Melissa, word for word).
+  rep('caption("", "Where do you want to play?", [], "Both end with your map.");', 'caption("", "Where do you want to play?", [], "Both end with a map that you can share with your leadership team and the board.");', "both end");
+  rep('ctx: "Say it the way you\'d tell a peer."', 'ctx: "Say it the way you\'d tell a peer, type your response or choose from the options presented."', "peer line");
+  rep('caption("The fifth barrier", "Process reinvention is the one you can\'t install.", proc ? [{ t: "Holding " + joinNames(whats("process")), c: "b" }] : [], "The people who do the work redesign it, and the four structures give them the room. It takes time, and it\'s where the biggest return sits.");',
+      'caption("The fifth barrier", "Process reinvention is the one barrier that can\'t be installed.", proc ? [{ t: "Holding " + joinNames(whats("process")), c: "b" }] : [], "It will happen over and over as AI takes hold. The people who do the work redesign it, and the four structures give them the room. It takes time, and it\'s where the biggest return sits.");', "process reinvention");
+  rep('caption(DAYS + " days to go", "Here\'s the story you can tell the board.", [], "", true);', 'caption(DAYS + " days to go", "Here\'s the story you can tell the board about your barriers.", [], "", true);', "board story");
+  rep('speak("Here\'s the story you can tell the board. " + hit.map(', 'speak("Here\'s the story you can tell the board about your barriers. " + hit.map(', "board story voice");
+  rep('caption("Your map is ready", "Who should we send your map to?", [], "Your name and company go at the top, so you can share it with your leadership team.");', 'caption("Your map is ready", "Who should we send your map to?", [], "");', "name screen note");
+  // The detour, explained at the bottom of the barrier screen (draft).
+  rep('" play out on the front lines." }));', '" play out on the front lines. Keep going on the leadership track, or take a detour to the front lines. When you\'re done with the detour, you\'ll come back to the leadership track." }));', "detour note");
+  // Back: every user wait goes through user(), and side effects move after the answer, so a replay rebuilds them.
+  rep('function ask({ prompt = "", chips = [], free = true, placeholder = "" }) {\n  return alive(new Promise(res => {', 'function ask({ prompt = "", chips = [], free = true, placeholder = "" }) {\n  return user(new Promise(res => {', "ask");
+  rep('S.domain = await alive(p);', 'S.domain = await user(p);', "pick");
+  rep('G.level = await alive(p);', 'G.level = await user(p);', "choice");
+  rep('function topicAsk(t) {\n  return alive(new Promise(res => {', 'function topicAsk(t) {\n  return user(new Promise(res => {', "topicAsk");
+  rep('function form(fields, label) {\n  return alive(new Promise(res => {', 'function form(fields, label) {\n  return user(new Promise(res => {', "form");
+  rep('  await alive(new Promise(res => {\n    const msg = el("p", { class: "err" });', '  S.picks = await user(new Promise(res => {\n    const msg = el("p", { class: "err" });', "spot");
+  rep('if (!S.picks.length) { msg.textContent = "Tap at least one step above."; return; } res(); }', 'if (!S.picks.length) { msg.textContent = "Tap at least one step above."; return; } res(S.picks.slice()); }', "spot value");
+  rep('  return alive(new Promise(res => {\n    const c = $("controls"), pick = v => { G.have[x.hw] = v; c.replaceChildren(); c.className = "controls"; put(); $("stage").hidden = false; res(); };',
+      '  progStep();\n  return user(new Promise(res => {\n    const c = $("controls"), pick = v => { c.replaceChildren(); c.className = "controls"; res(v); };', "structure");
+  rep('c.className = "controls wide"; c.replaceChildren(el("p", { class: "prompt", text: "Where is your company on this today?" }), el("div", { class: "acts" }, b("We have this, the way it\'s described", "yes"), b(x.part, "part"), b("We don\'t have it yet", "no")));\n  }));',
+      'c.className = "controls wide"; c.replaceChildren(el("p", { class: "prompt", text: "Where is your company on this today?" }), el("div", { class: "acts" }, b("We have this, the way it\'s described", "yes"), b(x.part, "part"), b("We don\'t have it yet", "no")));\n  })).then(v => { G.have[x.hw] = v; put(); $("stage").hidden = false; });', "structure after");
+  rep('function speak(text) { if (TTS && VOICE && text', 'function speak(text) { if (TTS && VOICE && !replaying() && text', "quiet replay");
+  rep('function opening() {\n  RUN++;', 'function opening() {\n  LOG = []; INRUN = true; syncGoBack(); progEnd();\n  RUN++;', "opening log");
+  rep('if (Date.now() - armed < 4000) { armed = 0; b.textContent = "Start over"; return opening(); }', 'if (Date.now() - armed < 4000) { armed = 0; b.textContent = "Start over"; REPLAY = null; return opening(); }', "restart");
+  rep('async function waitlist() {\n', 'async function waitlist() {\n  INRUN = false; syncGoBack();\n', "waitlist");
+  // Progress: on from the PC story to the email screen.
+  rep('async function install() {\n  $("line").hidden = true; put();', 'async function install() {\n  $("line").hidden = true; put(); progStart();', "progress start");
+  rep('  if (typeof syncBack === "function") syncBack();\n', '  if (typeof syncBack === "function") syncBack();\n  if (PROG && text !== "\\u2026") progStep();\n', "progress step");
+  // The model download.
+  rep('  put(modelFig());\n  await next("Start with the first one");', '  put(modelFig(), modelDl());\n  await next("Start with the first one");', "model download");
+  // The first structure: select, then why.
+  rep('  caption("Your first move", "Which structure do you stand up first, and who owns it?", [], "Say it in your own words. It goes at the top of your map.");\n  const d = await ask({ chips: [{ label: "I\'ll decide that with my team", kind: "skip" }], placeholder: "Name the structure and the owner, by role" });\n  G.decision = d.kind === "skip" ? "" : d.text;',
+      '  caption("Your first move", "Which structure do you stand up first?", [], "It goes at the top of your map.");\n  const first = await selectOne(STRUCTS.map(x => x.name), "I\'ll decide that with my team");\n  G.decision = "";\n  if (first) { caption("Your first move", "Why " + first + " first?", [], "Say it in your own words. It goes at the top of your map."); const w = await ask({ placeholder: "Why this one first" }); G.decision = first + ": " + w.text; }\n  else if (PROG) PROG.i++;', "first move");
+  // North Star "Not yet" skips its follow-up step in the count.
+  rep('if ((await choose("", [{ label: "Yes", key: "y" }, { label: "Not yet", key: "n" }])) === "y") {', 'const nsy = await choose("", [{ label: "Yes", key: "y" }, { label: "Not yet", key: "n" }]); if (nsy !== "y" && PROG) PROG.i++; if (nsy === "y") {', "north star count");
+  // The email screen with the invite.
+  rep('  caption("", "Where should we send it?", [], "You\'ll also see it on the next screen.");\n  Object.assign(G.person, await form([{ k: "email", label: "Work email", email: true, ac: "email" }], "Show me my map"));',
+      '  caption("", "Where should we send it?", [], "");\n  { const f = await emailForm(); G.person.email = f.email; G.inviteTo = f.invite; }', "email screen");
+  rep('async function showMap() { await redeemOnce(); sendLead(); return showMap0(); }', 'async function showMap() { await redeemOnce(); sendLead(); sendInvites(); progEnd(); return showMap0(); }', "send invites");
+  // The map: offering links, the PDF, a clear booking block.
+  rep('r.called ? el("span", { class: "q", text: "Hyperadaptive calls this " + r.called + "." }) : null', 'r.called ? el("span", { class: "q" }, "Hyperadaptive calls this ", OFFER[r.called] ? el("a", { href: OFFER[r.called], target: "_blank", rel: "noopener", text: r.called }) : r.called, ".") : null', "offer links");
+  rep('    el("div", { class: "acts" },\n      DL ? el("button"', '    el("div", { class: "acts" }, pdfButton(m, status),\n      DL ? el("button"', "pdf button");
+  rep('el("p", {}, el("a", { class: "btn primary book"', 'el("p", { class: "bookp" }, el("a", { class: "btn primary book"', "booking block");
   return text;
 }
 

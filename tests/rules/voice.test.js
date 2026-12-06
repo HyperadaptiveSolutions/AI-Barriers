@@ -18,9 +18,10 @@ test('the text rule: whitespace folded, 1900 characters at most, nothing speakab
   assert.equal(V.cleanText('x'.repeat(2500)).length, 1900);
   for (const v of ['', '   ', '…', null, 42, { text: 'x' }]) assert.equal(V.cleanText(v), null, JSON.stringify(v));
 });
-test('the defaults: Melissa\'s clone, Flash live, the studio model for recordings', () => {
+test('the defaults: Melissa\'s clone, v4 Turbo live (her pick, Dec 6), the studio model for recordings', () => {
   assert.equal(V.DEFAULT_VOICE, 'KuFcUre8cJvblz9CHKun');
-  assert.equal(V.DEFAULT_LIVE_MODEL, 'eleven_flash_v2_5');
+  assert.equal(V.DEFAULT_LIVE_MODEL, 'eleven_v4_turbo');
+  assert.equal(V.FALLBACK_MODEL, 'eleven_flash_v2_5', 'a failing live model retries on Flash');
   assert.ok(V.DEFAULT_STUDIO_MODEL.length > 0);
 });
 test('live speech is capped per run, per visitor and per day', () => {
