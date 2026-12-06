@@ -833,11 +833,11 @@ async function gate() {
 }
 async function waitlist() {
   RUN++; S = fresh(); G = freshG(); layout(false); $("restart").hidden = true; $("line").hidden = true; $("stage").hidden = false; put(); setWeb();
-  caption("", "TODO: copy (waitlist headline). This simulation is by invite only.", [], "TODO: copy (waitlist text: join the list and we'll send you an invite).", true);
+  caption("", "This one's invite only, for now.", [], "Leave your work email and we'll send you an invite when a seat opens up.", true);
   for (;;) {
-    const f = await form([{ k: "email", label: "Work email", email: true, ac: "email" }], "TODO: copy (join button)");
+    const f = await form([{ k: "email", label: "Work email", email: true, ac: "email" }], "Put me on the list");
     const r = await postJSON("/api/waitlist", { email: f.email });
-    if (r && r.ok === true) { $("controls").replaceChildren(); caption("", "TODO: copy (waitlist thank-you)", [], ""); return; }
+    if (r && r.ok === true) { $("controls").replaceChildren(); caption("", "You're on the list. We'll be in touch soon.", [], ""); return; }
   }
 }
 async function redeemOnce() {
@@ -848,12 +848,12 @@ async function redeemOnce() {
 function invitePanel() {
   if (!INVITES) return null;
   const base = location.origin + "/?invite=", note = el("p", { class: "fine", "aria-live": "polite" });
-  const ask = (show) => postJSON("/api/invite/consent", { show }).then(r => { note.textContent = r && r.ok ? (show ? "TODO: copy (name will show)" : "TODO: copy (name will not show)") : ""; });
+  const ask = (show) => postJSON("/api/invite/consent", { show }).then(r => { note.textContent = r && r.ok ? (show ? "Done. They'll see your first name." : "Got it. Your name stays off.") : ""; });
   return el("div", { class: "lead" }, el("h3", { text: "Invite two people" }),
-    el("p", { text: "TODO: copy (invite panel text: each link works once, for 14 days)." }),
+    el("p", { text: "Know two leaders who'd want to find their AI return? Send them a link. Each one works once, for 14 days." }),
     ...INVITES.map(c => el("p", {}, el("span", { class: "invlink", text: base + c }))),
-    el("p", { text: "TODO: copy (may we show your first name to the people you invite?)" }),
-    el("div", { class: "acts" }, el("button", { class: "btn", type: "button", text: "Yes (TODO: copy)", onclick: () => ask(true) }), el("button", { class: "btn", type: "button", text: "No (TODO: copy)", onclick: () => ask(false) })),
+    el("p", { text: "Can we tell them you sent it? We'd show your first name only." }),
+    el("div", { class: "acts" }, el("button", { class: "btn", type: "button", text: "Yes, show my name", onclick: () => ask(true) }), el("button", { class: "btn", type: "button", text: "No, keep me anonymous", onclick: () => ask(false) })),
     note);
 }
 /* Carol's walkthrough fixes (Dec 5, approved by Melissa) */
@@ -872,7 +872,7 @@ BACK.addEventListener("click", () => {
 });
 function sharePanel() {
   // Carries none of their answers and not their name (R6, H5).
-  return el("div", { class: "say2" }, el("h3", { text: "Share this" }), el("p", { text: "TODO: copy (share card)" }));
+  return el("div", { class: "say2" }, el("h3", { text: "Share this" }), el("p", { text: "It took me 12 minutes to see what's holding up our AI return. Worth it. It's invite only, so ask me for a link." }));
 }
 
 gate();
