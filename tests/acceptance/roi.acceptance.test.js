@@ -35,7 +35,7 @@ async function freshCode(issuedAt) {
 }
 
 // Walk one full run. level: 1 executive, 2 one level down. have: answers on the four structure screens.
-async function walk({ level = 1, mode = 'chip', width = 1280, have = ['no', 'no', 'no', 'no'], voice = false } = {}) {
+async function walk({ level = 1, mode = 'chip', width = 1280, have = ['no', 'no', 'no', 'no'], voice = false, realEmail = false } = {}) {
   const p = await browser.newPage({ viewport: { width, height: 860 } });
   const errors = []; p.on('pageerror', e => errors.push(String(e)));
   if (voice) await p.addInitScript(() => {
@@ -45,8 +45,10 @@ async function walk({ level = 1, mode = 'chip', width = 1280, have = ['no', 'no'
   });
   await p.goto(process.env.ROI_URL ? withQuery(pageUrl, 'invite=' + await freshCode()) : pageUrl); await p.waitForTimeout(500);
   const vis = async s => (await p.locator(s).count()) > 0 && await p.locator(s).first().isVisible();
-  // Phase 4: on a live build the map email goes to Resend's test inbox, one address per walk (I1, I2).
-  const email = process.env.ROI_URL ? 'delivered+roi' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@resend.dev' : 'dana@example.com';
+  // Phase 4: one address per walk, so I1 finds this walk's lead. Only the I2 walk (realEmail) uses Resend's
+  // test inbox; every other walk uses example.com, which the app never sends to (Dec 6: CI was sending ~12 emails a run).
+  const tag = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const email = !process.env.ROI_URL ? 'dana@example.com' : realEmail ? 'delivered+roi' + tag + '@resend.dev' : 'dana+roi' + tag + '@example.com';
   const screens = []; let tagged = 0, picks = 0, typed = 0, sx = 0, reached = false, idle = 0;
   // Phase 2: the sorter is a network call, so a screen can show no controls while it waits.
   // Waiting does not count as a step; give up only after 30 s with nothing to press.
@@ -235,7 +237,8 @@ test('I1 the name, organization and email reach the lead store with the barriers
   assert.ok(lead.start_with && r.map.includes(lead.start_with), 'where to start is stored and matches the map');
 });
 test('I2 the map arrives by email within one minute and matches the on-screen map', { skip: live }, async () => {
-  const r = await exec(); const lead = await leadFor(r.email); assert.ok(lead && lead.email_id, 'no email id on the lead');
+  // The one walk per test run that sends a real email (to Resend's test inbox).
+  const r = await run('mail', { level: 1, realEmail: true }); const lead = await leadFor(r.email); assert.ok(lead && lead.email_id, 'no email id on the lead');
   assert.ok(r.mapText.length > 200, 'positive control: the map text is there'); const firstLine = r.mapText.split('\n').find(l => /stuck in|handled/.test(l));
   assert.ok(firstLine && r.map.includes(firstLine), 'positive control: the map text matches the screen');
   // The walk may have finished minutes before this test runs (cached), so time it from the lead row:
