@@ -77,6 +77,15 @@ Every participant-facing line comes from `reference/prototype-src/app.tpl.js`. D
 - Every run records who invited whom.
 - Codes use the restricted alphabet from `terrain-read` (no O, no 0, no I, no 1). A code typed in lowercase works.
 - A flag with no consumer is not a feature: test that the screen acts on a refused code, as well as that the API refuses it.
+- Partner attribution (Melissa, December 6, 2026). A lead who comes in on a partner's code belongs to that partner; Hyperadaptive keeps the record. Tests H9 to H16.
+  - A `partners` table: slug (primary key, lowercase), name, created_at. No seed rows; Melissa names the partners.
+  - Invite codes carry three nullable fields: source_partner (references partners.slug), partner_hop, session_label. An ordinary invite has all three null.
+  - Batch issue is server only, behind the admin credential: partner slug, session label, count 1 to 12. It creates that many unspent codes at hop 0 with the same alphabet and 14-day expiry. It refuses an unknown partner and a caller without the credential.
+  - A run on a code with source_partner writes that slug to the lead row, at hop 0 and at hop 1.
+  - Reaching the map on a hop-0 code issues two codes with the same partner at hop 1. On a hop-1 code the two new codes are ordinary. On an ordinary code nothing changes.
+  - A batch code has no inviter, so no "invited you" line.
+  - No partner name, slug or session label appears on any screen, the map, the map email or the share card. No new copy.
+  - session_label is stored only. No session grouping, facilitator view, partner dashboard or CRM sync. Format 4 stays out of scope.
 
 ### R6 The map follows the stated rule
 "Where to start" is the first structure, in model order (AI Councils, AI Leads, AI Activation Hubs, AI Knowledge Engine), that clears a barrier they hit and that they said they lack. The share card carries none of their answers.

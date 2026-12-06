@@ -8,3 +8,6 @@ export function joinWaitlist(store: InviteStore, email: unknown, now?: number): 
 export function issueCodes(store: InviteStore, count: unknown, now?: number): Promise<{ ok: true; codes: string[] } | Refused>;
 export const GUESS_LIMIT: number;
 export function guardedStart(store: InviteStore, raw: unknown, visitor: string | null, now?: number, opts?: { allowDev?: boolean }): Promise<{ ok: true; code: string; runId: string; inviter: string | null } | Refused>;
+export function addPartner(store: InviteStore, a: { slug: unknown; name: unknown }, now?: number): Promise<{ ok: true; partner: { slug: string; name: string } } | Refused>;
+export function issuePartnerBatch(store: InviteStore, a: { partner: unknown; session: unknown; count: unknown }, now?: number): Promise<{ ok: true; codes: string[] } | Refused>;
+export function partnerOf(store: InviteStore, raw: unknown): Promise<string | null>;

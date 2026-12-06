@@ -12,11 +12,23 @@ export function expiresAt(issuedAt) {
   return new Date(new Date(issuedAt).getTime() + TTL_DAYS * DAY).toISOString();
 }
 
-function freshInvites(owner, now, n, rand) {
+const ORDINARY = Object.freeze({ source_partner: null, partner_hop: null, session_label: null });
+
+function freshInvites(owner, now, n, rand, tag = ORDINARY) {
   const issued = new Date(now).toISOString();
   const codes = new Set();
   while (codes.size < n) codes.add(makeCode(rand));
-  return [...codes].map((code) => ({ code, owner, issued_at: issued, expires_at: expiresAt(issued), spent_at: null, spent_by: null }));
+  return [...codes].map((code) => ({ code, owner, issued_at: issued, expires_at: expiresAt(issued), spent_at: null, spent_by: null, ...tag }));
+}
+
+/**
+ * Partner attribution (R5 addition, Melissa, Dec 6). The tag follows one referral hop, then stops:
+ * a hop-0 code's new codes carry the partner at hop 1; a hop-1 code's new codes are ordinary.
+ * The session label is stored only, and travels with the partner to hop 1.
+ */
+export function nextTag(inv) {
+  if (inv && inv.source_partner && inv.partner_hop === 0) return { source_partner: inv.source_partner, partner_hop: 1, session_label: inv.session_label ?? null };
+  return ORDINARY;
 }
 
 /** Why a code can't be used, or null if it can. */
@@ -84,7 +96,7 @@ export async function completeRun(store, { runId, code: raw, firstName, email },
   const personId = randomUUID();
   const at = new Date(now).toISOString();
   for (let attempt = 0; attempt < 3; attempt++) {
-    const invites = freshInvites(personId, now, NEW_CODES_PER_RUN, rand);
+    const invites = freshInvites(personId, now, NEW_CODES_PER_RUN, rand, nextTag(inv));
     const r = await store.completeRun({
       runId: typeof runId === "string" ? runId : null,
       code,
@@ -122,4 +134,38 @@ export async function issueCodes(store, count, now = Date.now(), rand) {
     if ((await store.insertInvites(invites)) === "ok") return { ok: true, codes: invites.map((i) => i.code) };
   }
   return { ok: false, reason: "busy" };
+}
+
+// ---- Partner attribution (R5 addition, Melissa, Dec 6). Server only, behind the admin secret.
+export const PARTNER_SLUG = /^[a-z0-9][a-z0-9-]{1,39}$/;
+export const BATCH_MAX = 12;
+export const SESSION_LABEL_MAX = 80;
+
+/** Add a partner. slug: lowercase letters, digits and hyphens, 2 to 40 long. */
+export async function addPartner(store, { slug, name } = {}, now = Date.now()) {
+  if (typeof slug !== "string" || !PARTNER_SLUG.test(slug)) return { ok: false, reason: "slug" };
+  const n = typeof name === "string" ? name.trim() : "";
+  if (!n || n.length > 120) return { ok: false, reason: "name" };
+  const r = await store.insertPartner({ slug, name: n, created_at: new Date(now).toISOString() });
+  return r === "ok" ? { ok: true, partner: { slug, name: n } } : { ok: false, reason: "exists" };
+}
+
+/** A partner's batch: count (1 to 12) unspent codes with no owner, tagged at hop 0. */
+export async function issuePartnerBatch(store, { partner, session, count } = {}, now = Date.now(), rand) {
+  if (!Number.isInteger(count) || count < 1 || count > BATCH_MAX) return { ok: false, reason: "count" };
+  const label = typeof session === "string" ? session.trim() : "";
+  if (!label || label.length > SESSION_LABEL_MAX) return { ok: false, reason: "session" };
+  if (typeof partner !== "string" || !PARTNER_SLUG.test(partner) || !(await store.getPartner(partner))) return { ok: false, reason: "partner" };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const invites = freshInvites(null, now, count, rand, { source_partner: partner, partner_hop: 0, session_label: label });
+    if ((await store.insertInvites(invites)) === "ok") return { ok: true, codes: invites.map((i) => i.code) };
+  }
+  return { ok: false, reason: "busy" };
+}
+
+/** The partner a run belongs to, from the code it started on: set at hop 0 and hop 1, null otherwise. */
+export async function partnerOf(store, raw) {
+  if (!isWellFormed(raw)) return null;
+  const inv = await store.getInvite(normalizeCode(raw));
+  return (inv && inv.source_partner) || null;
 }

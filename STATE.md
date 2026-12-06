@@ -2,6 +2,15 @@
 
 Read this at the start of every session. Update it before you finish.
 
+## December 6, 2026: partner attribution on invite codes (branch claude/project-thread-mk1rf9, awaiting "merge")
+- Melissa's R5 addition. H9 to H16 written first: red on the main build (acceptance H9 to H15 0 of 7; rules 9 failing), green after.
+- Migration `20261206000003_partners.sql`, APPLIED to Supabase vqcgvxhsrtrnhlnydbnn on Dec 6: `partners` table (no rows), invites.source_partner/partner_hop/session_label (check: all null, or a partner at hop 0 or 1), leads.source_partner, `complete_run` now writes the three fields. Backward compatible: old code passes no fields, gets nulls. DEVD9U untouched (untagged).
+- Routes (admin secret): POST /api/admin/partners {slug,name}; POST /api/admin/partner-batch {partner,session,count 1-12} returns codes and links; GET /api/admin/invites?code=. /api/lead writes source_partner from the run's code. No screen change.
+- `npm run batch` (scripts/issue-batch.mjs) calls those routes from a laptop: needs .env.local with ADMIN_SECRET, ROI_BASE, and VERCEL_BYPASS while Vercel Authentication is on.
+- Hop-1 codes keep the session label as well as the partner (spec silent; Claude's call, easy to drop).
+- Local (memory store): rules 78/78, acceptance 32 pass, I2 skipped (production only), I3 fails only because this sandbox cannot reach cal.com. Route table: two new admin routes; `/` unchanged at 1.98 kB / 105 kB.
+- Test partners are `ci-…` rows created by CI on every deploy: add `partners where slug like 'ci-%'` (and their invites/leads) to the pre-pilot wipe. First real partners: not named yet.
+
 ## December 5, 2026: seed commit
 - Nothing is built. This repository holds the constitution, the spec, the tests and the approved prototype.
 - `tests/acceptance/roi.acceptance.test.js`: 24 tests. 16 pass against `reference/prototype-v13.html`. 8 are marked todo (H1 to H8, the invite gate).

@@ -21,7 +21,13 @@ export async function POST(req: Request) {
 
 export async function GET(req: Request) {
   if (!isAdmin(req)) return json({ error: "forbidden" }, 403);
-  const owner = new URL(req.url).searchParams.get("owner");
+  const q = new URL(req.url).searchParams;
+  const code = q.get("code");
+  if (code !== null) {
+    if (!/^[A-Z0-9]{6}$/i.test(code)) return json({ error: "code" }, 400);
+    return json({ invite: await store().getInvite(code.toUpperCase()) });
+  }
+  const owner = q.get("owner");
   if (!owner || !/^[0-9a-f-]{36}$/i.test(owner)) return json({ error: "owner" }, 400);
   return json({ invites: await store().listOwned(owner) });
 }

@@ -35,7 +35,7 @@ async function freshCode(issuedAt) {
 }
 
 // Walk one full run. level: 1 executive, 2 one level down. have: answers on the four structure screens.
-async function walk({ level = 1, mode = 'chip', width = 1280, have = ['no', 'no', 'no', 'no'], voice = false, realEmail = false } = {}) {
+async function walk({ level = 1, mode = 'chip', width = 1280, have = ['no', 'no', 'no', 'no'], voice = false, realEmail = false, code = null } = {}) {
   const p = await browser.newPage({ viewport: { width, height: 860 } });
   const errors = []; p.on('pageerror', e => errors.push(String(e)));
   if (voice) await p.addInitScript(() => {
@@ -43,7 +43,7 @@ async function walk({ level = 1, mode = 'chip', width = 1280, have = ['no', 'no'
     const tts = { speak: t => { window.__spoken.push(String(t)); return Promise.resolve(); }, stop: () => Promise.resolve(), onState: () => {} };
     window.claude = { use: n => Promise.resolve(n === 'tts' ? tts : null) };
   });
-  await p.goto(process.env.ROI_URL ? withQuery(pageUrl, 'invite=' + await freshCode()) : pageUrl); await p.waitForTimeout(500);
+  await p.goto(process.env.ROI_URL ? withQuery(pageUrl, 'invite=' + (code || await freshCode())) : pageUrl); await p.waitForTimeout(500);
   const vis = async s => (await p.locator(s).count()) > 0 && await p.locator(s).first().isVisible();
   // Phase 4: one address per walk, so I1 finds this walk's lead. Only the I2 walk (realEmail) uses Resend's
   // test inbox; every other walk uses example.com, which the app never sends to (Dec 6: CI was sending ~12 emails a run).
@@ -219,6 +219,86 @@ test('H8 the invitee sees who invited them, only with the inviter\'s yes', { ski
   assert.equal((await api('/api/invite/consent', { body: { show: true }, cookie: a.cookie })).json.ok, true);
   assert.match(await opening(a.json.codes[1]), /Marisol invited you/i); // the eyebrow is styled in capitals
 });
+
+// ---------- H9 to H16. Partner attribution (R5 addition, Melissa, Dec 6). Written before the code. ----------
+// Each test makes its own throwaway partner (slug "ci-…"), wiped with the other test rows before the pilot.
+const tagOf = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+async function newPartner() {
+  const t = tagOf(), slug = 'ci-' + t, name = 'Ciq Partner ' + t;
+  const r = await api('/api/admin/partners', { admin: true, body: { slug, name } });
+  assert.equal(r.status, 200, 'admin add partner failed: ' + JSON.stringify(r.json)); return { slug, name, session: 'Ciq session ' + t };
+}
+const batch = (b, admin = true) => api('/api/admin/partner-batch', { admin, body: b });
+const inviteRow = async code => { const r = await api('/api/admin/invites?code=' + code, { admin: true }); assert.equal(r.status, 200, JSON.stringify(r.json)); return r.json.invite; };
+const ownedBy = async id => (await api('/api/admin/invites?owner=' + id, { admin: true })).json.invites;
+// Reach the map on a code and store the lead (example.com: the app never sends to it).
+async function apiLead(code, name) {
+  const email = name.toLowerCase() + '+roi' + tagOf() + '@example.com';
+  const r = await apiRun(code, { firstName: name, email }); assert.equal(r.json.ok, true, 'redeem: ' + JSON.stringify(r.json));
+  const l = await api('/api/lead', { body: { first: name, email, barriers: ['governance'], startWith: 'AI Councils', firstMove: '', mapText: 'Your map' }, cookie: r.cookie });
+  assert.equal(l.json.ok, true, 'lead: ' + JSON.stringify(l.json));
+  return { ...r.json, cookie: r.cookie, lead: await leadFor(email) };
+}
+test('H9 batch issue creates exactly N unspent codes tagged with the partner and session label, at hop 0, expiring in 14 days', { skip: live }, async () => {
+  const pt = await newPartner();
+  const r = await batch({ partner: pt.slug, session: pt.session, count: 3 }); assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.codes.length, 3); assert.equal(new Set(r.json.codes).size, 3); assert.equal(r.json.links.length, 3);
+  r.json.links.forEach((l, i) => assert.ok(l.endsWith('/?invite=' + r.json.codes[i]), l));
+  for (const c of r.json.codes) {
+    assert.match(c, /^[ACDEFGHJKLMNPQRTUVWXYZ234679]{6}$/);
+    const i = await inviteRow(c); assert.ok(i, 'positive control: the code is stored');
+    assert.equal(i.source_partner, pt.slug); assert.equal(i.partner_hop, 0); assert.equal(i.session_label, pt.session);
+    assert.equal(i.spent_at, null); assert.equal(i.owner, null); assert.equal(Date.parse(i.expires_at) - Date.parse(i.issued_at), 14 * 864e5);
+  }
+});
+test('H10 batch issue is refused without the admin credential, for an unknown partner, and for a count outside 1 to 12', { skip: live }, async () => {
+  const pt = await newPartner(), ok = { partner: pt.slug, session: pt.session };
+  assert.equal((await batch({ ...ok, count: 12 })).status, 200, 'positive control: 12 is allowed');
+  assert.equal((await batch({ ...ok, count: 1 })).status, 200, 'positive control: 1 is allowed');
+  assert.equal((await batch({ ...ok, count: 1 }, false)).status, 403, 'no admin credential');
+  const unknown = await batch({ ...ok, partner: 'ci-nobody-' + tagOf(), count: 1 }); assert.equal(unknown.status, 400); assert.equal(unknown.json.reason, 'partner');
+  for (const count of [0, 13, -1, 2.5, '3', null]) { const r = await batch({ ...ok, count }); assert.equal(r.status, 400, 'count ' + count); assert.equal(r.json.reason, 'count'); }
+});
+test('H11 a run started on a tagged code writes source_partner to the lead row', { skip: live }, async () => {
+  const pt = await newPartner(); const [code] = (await batch({ partner: pt.slug, session: pt.session, count: 1 })).json.codes;
+  const a = await apiLead(code, 'Harper'); assert.equal(a.lead.first_name, 'Harper', 'positive control: this run\'s lead');
+  assert.equal(a.lead.source_partner, pt.slug);
+});
+test('H12 finishing on a hop-0 code issues two codes with the same partner at hop 1', { skip: live }, async () => {
+  const pt = await newPartner(); const [code] = (await batch({ partner: pt.slug, session: pt.session, count: 1 })).json.codes;
+  const a = await apiRun(code, person('Indra')); assert.equal(a.json.ok, true);
+  const owned = await ownedBy(a.json.personId); assert.equal(owned.length, 2);
+  for (const i of owned) { assert.equal(i.source_partner, pt.slug); assert.equal(i.partner_hop, 1); }
+});
+test('H13 finishing on a hop-1 code issues two ordinary codes, and that finisher\'s lead row still carries the partner', { skip: live }, async () => {
+  const pt = await newPartner(); const [code] = (await batch({ partner: pt.slug, session: pt.session, count: 1 })).json.codes;
+  const a = await apiRun(code, person('Jules')); assert.equal(a.json.ok, true);
+  assert.equal((await inviteRow(a.json.codes[0])).partner_hop, 1, 'positive control: a hop-1 code');
+  const b = await apiLead(a.json.codes[0], 'Kai');
+  const owned = await ownedBy(b.personId); assert.equal(owned.length, 2);
+  for (const i of owned) { assert.equal(i.source_partner, null); assert.equal(i.partner_hop, null); assert.equal(i.session_label, null); }
+  assert.equal(b.lead.first_name, 'Kai', 'positive control: this run\'s lead'); assert.equal(b.lead.source_partner, pt.slug);
+});
+test('H14 a batch code shows no "invited you" line', { skip: live }, async () => {
+  const pt = await newPartner(); const [code] = (await batch({ partner: pt.slug, session: pt.session, count: 1 })).json.codes;
+  const s = await api('/api/invite/start', { body: { code } }); assert.equal(s.json.ok, true); assert.equal(s.json.inviter, null);
+  const p = await browser.newPage({ viewport: { width: 1280, height: 860 } }); await p.goto(withQuery(pageUrl, 'invite=' + code)); await p.waitForTimeout(1500);
+  const t = await p.locator('body').innerText(); await p.close();
+  assert.match(t, /Start/, 'positive control: the opening screen rendered'); assert.doesNotMatch(t, /invited you/i);
+});
+test('H15 no partner slug, partner name or session label appears in participant-facing text, the map, the map email or the share card', { skip: live }, async () => {
+  const pt = await newPartner(); const codes = (await batch({ partner: pt.slug, session: pt.session, count: 2 })).json.codes;
+  const leaks = [pt.slug, pt.name, pt.session, 'Ciq'];
+  const clean = (what, text) => { assert.ok(text && text.length > 20, 'positive control: ' + what + ' has text'); for (const x of leaks) assert.ok(!text.toLowerCase().includes(x.toLowerCase()), what + ' shows ' + x); };
+  const r = await walk({ level: 1, code: codes[0] }); assert.ok(r.reached, 'map not reached');
+  clean('the screens', r.all); clean('the map', r.map); clean('the map text (what the email carries)', r.mapText);
+  const card = r.map.split(/Share this/i)[1] || ''; assert.ok(card.length > 0, 'no share card'); for (const x of leaks) assert.ok(!card.includes(x), 'share card shows ' + x);
+  const s = await api('/api/invite/start', { body: { code: codes[1] } }); clean('the start reply', JSON.stringify(s.json) + ' inviter ok status');
+  const f = await api('/api/invite/redeem', { body: person('Lane'), cookie: s.cookie }); assert.equal(f.json.ok, true); clean('the redeem reply', JSON.stringify(f.json));
+  const p = await browser.newPage({ viewport: { width: 1280, height: 860 } }); await p.goto(withQuery(pageUrl, 'invite=' + f.json.codes[0])); await p.waitForTimeout(1500);
+  const opening = await p.locator('body').innerText(); await p.close(); clean('the opening screen on a hop-1 code', opening);
+});
+// H16 is H1 to H8 above, unchanged, run in the same suite.
 
 // ---------- I. Capture and delivery (phase 4). Written before the code. ----------
 const BKEYS = ['governance', 'connectivity', 'coordination', 'literacy', 'process'];
