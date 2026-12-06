@@ -214,6 +214,23 @@ BACK.addEventListener("click", () => {
     return k < TOPICS.length ? topics(k) : execTally();
   });
 });
+/* Phase 4: capture and delivery (I1 to I3). Copy drafted in Melissa's voice, Dec 6. */
+const BOOK_URL = "https://cal.com/melissa.m.reeve/30min";
+function bookHref() {
+  const u = new URL(BOOK_URL), p = (G && G.person) || {}, name = [p.first, p.last].filter(Boolean).join(" ");
+  if (name) u.searchParams.set("name", name);
+  if (p.email) u.searchParams.set("email", p.email);
+  if (p.org) u.searchParams.set("organization", p.org);
+  return u.toString();
+}
+let LEAD_SENT = false;
+function sendLead() {
+  // Only after a successful redeem: the server needs the person on the run cookie.
+  if (LEAD_SENT || !INVITES) return; LEAD_SENT = true;
+  const p = G.person || {}, x = startAt();
+  postJSON("/api/lead", { first: p.first || "", last: p.last || "", org: p.org || "", email: p.email || "",
+    barriers: BKEYS.filter(h => whats(h).length), startWith: x ? x.name : "", firstMove: G.decision || "", mapText: mapText(mapData()) });
+}
 function sharePanel() {
   // Carries none of their answers and not their name (R6, H5).
   return el("div", { class: "say2" }, el("h3", { text: "Share this" }), el("p", { text: "It took me 12 minutes to see what's holding up our AI return. Worth it. It's invite only, so ask me for a link." }));
@@ -247,7 +264,7 @@ function patch(text) {
   text = text.replace(op, 'caption(INVITER ? INVITER + " invited you" : "", "You bought the licenses and the pilots look good. So where\'s the return?", [],');
   // 5. Reaching the map spends the code first, so the map can show the two new invites.
   once(text, "function showMap() {", "showMap");
-  text = text.replace("function showMap() {", "async function showMap() { await redeemOnce(); return showMap0(); }\nfunction showMap0() {");
+  text = text.replace("function showMap() {", "async function showMap() { await redeemOnce(); sendLead(); return showMap0(); }\nfunction showMap0() {");
   // 7 to 14: Carol's walkthrough fixes (Dec 5). Melissa approved the code fixes and the copy changes.
   const rep = (find, repl, what) => { once(text, find, what); text = text.replace(find, repl); };
   // 7. Two barriers in one line ("Coordination and literacy"), in the smaller "many" size.
@@ -273,6 +290,12 @@ function patch(text) {
   const acts = '    el("div", { class: "acts" },\n      DL ? el("button"';
   once(text, acts, "map actions");
   text = text.replace(acts, '    invitePanel(), sharePanel(),\n' + acts);
+  // 14 to 16: phase 4. The map email is real now, so the prototype notes go, and the booking button arrives.
+  rep('caption("", "Where should we send it?", [], "You\'ll also see it on the next screen. Prototype: nothing is sent or stored yet.");',
+      'caption("", "Where should we send it?", [], "You\'ll also see it on the next screen.");', "email screen note");
+  rep('el("p", { class: "fine", text: "Prototype: nothing was sent or saved. In the web app this map goes to " + (G.person.email || "your inbox") + ", and this is where you book." })),',
+      'el("p", { class: "fine", text: "Your map is on its way to " + (G.person.email || "your inbox") + ". Want to talk it through? Book a time below." }),\n      el("p", {}, el("a", { class: "btn primary book", href: bookHref(), target: "_blank", rel: "noopener", text: "Book a time with Melissa" }))),', "map booking");
+  rep('window.__roi = { G: () => G, S: () => S };', 'window.__roi = { G: () => G, S: () => S, mapText: () => mapText(mapData()) };', "test hook");
   return text;
 }
 

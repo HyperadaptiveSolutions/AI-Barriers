@@ -40,5 +40,14 @@
     "checks": [
       "minLength:24"
     ]
+  },
+  {
+    "name": "RESEND_API_KEY",
+    "tier": "RUNTIME",
+    "why": "sends the map email (phase 4). Without it the map never arrives",
+    "checks": [
+      "minLength:20",
+      "resendKeyShape"
+    ]
   }
 ]

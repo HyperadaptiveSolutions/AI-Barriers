@@ -33,6 +33,14 @@ export const env = {
   get adminSecret(): string {
     return required("ADMIN_SECRET");
   },
+  /** Phase 4. Sends the map email. Read only by src/server/resend.ts. */
+  get resendApiKey(): string {
+    return required("RESEND_API_KEY");
+  },
+  /** Phase 4. Optional reply-to address for the map email, set by Melissa. */
+  get replyTo(): string | null {
+    return process.env.MAP_REPLY_TO || null;
+  },
   /** Local runs only: "memory" keeps invites in memory. Refused on Vercel. */
   get inviteStore(): "memory" | "supabase" {
     if (process.env.INVITE_STORE === "memory") {

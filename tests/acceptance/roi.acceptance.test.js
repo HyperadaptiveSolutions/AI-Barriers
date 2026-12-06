@@ -45,6 +45,8 @@ async function walk({ level = 1, mode = 'chip', width = 1280, have = ['no', 'no'
   });
   await p.goto(process.env.ROI_URL ? withQuery(pageUrl, 'invite=' + await freshCode()) : pageUrl); await p.waitForTimeout(500);
   const vis = async s => (await p.locator(s).count()) > 0 && await p.locator(s).first().isVisible();
+  // Phase 4: on a live build the map email goes to Resend's test inbox, one address per walk (I1, I2).
+  const email = process.env.ROI_URL ? 'delivered+roi' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@resend.dev' : 'dana@example.com';
   const screens = []; let tagged = 0, picks = 0, typed = 0, sx = 0, reached = false, idle = 0;
   // Phase 2: the sorter is a network call, so a screen can show no controls while it waits.
   // Waiting does not count as a step; give up only after 30 s with nothing to press.
@@ -56,10 +58,12 @@ async function walk({ level = 1, mode = 'chip', width = 1280, have = ['no', 'no'
       cards: document.querySelectorAll('#line:not([hidden]) .stn').length, model: !!document.querySelector('.model img') }));
     screens.push(snap);
     if (await vis('.map')) { reached = true; break; }
-    if (await vis('.fld input')) { for (const el of await p.locator('.fld input').all()) await el.fill((await el.getAttribute('type')) === 'email' ? 'dana@example.com' : 'Dana'); await p.click('#controls .btn.primary'); }
+    if (await vis('.fld input')) { for (const el of await p.locator('.fld input').all()) await el.fill((await el.getAttribute('type')) === 'email' ? email : 'Dana'); await p.click('#controls .btn.primary'); }
     else if (await vis('.sx')) { const k = { yes: 0, part: 1, no: 2 }[have[sx++] || 'no']; await p.locator('#controls .acts .btn').nth(k).click(); }
     else if (await vis('#field')) { typed++;
-      if (mode === 'type' && typed % 2 === 1) { await p.fill('#field', typed === 1 ? 'We gave everyone a license and ran lunch and learns' : 'Use AI to draft it from last year'); await p.press('#field', 'Enter'); }
+      // Phase 4: the typed run also types its first move, so I1 has one to check.
+      if (mode === 'type' && /Which structure do you stand up first/.test(snap.text)) { await p.fill('#field', 'Stand up an AI Council, owned by the COO'); await p.press('#field', 'Enter'); }
+      else if (mode === 'type' && typed % 2 === 1) { await p.fill('#field', typed === 1 ? 'We gave everyone a license and ran lunch and learns' : 'Use AI to draft it from last year'); await p.press('#field', 'Enter'); }
       else if (await vis('#controls > .btn.chk')) { await p.locator('#controls > .btn.chk').nth(typed % 3).click(); await p.click('#controls > .btn.primary'); }
       else await p.locator('#controls > .btn').nth(0).click(); }
     else if (await vis('.pk')) { await p.locator('.pk').nth(picks === 0 ? level - 1 : 2).click(); picks++; }
@@ -76,8 +80,10 @@ async function walk({ level = 1, mode = 'chip', width = 1280, have = ['no', 'no'
   const G = await p.evaluate(() => JSON.parse(JSON.stringify(window.__roi.G())));
   const spoken = voice ? await p.evaluate(() => window.__spoken) : [];
   const map = reached ? await p.locator('.map').innerText() : '';
+  const mapText = reached ? await p.evaluate(() => (window.__roi.mapText ? window.__roi.mapText() : '')) : '';
+  const book = reached && (await p.locator('.map a.book').count()) ? await p.locator('.map a.book').first().getAttribute('href') : null;
   await p.close();
-  return { screens, G, spoken, map, reached, errors, all: screens.map(s => s.text).join('\n') };
+  return { screens, G, spoken, map, mapText, book, email, reached, errors, all: screens.map(s => s.text).join('\n') };
 }
 const cache = {}; const run = (k, o) => (cache[k] = cache[k] || walk(o));
 const exec = () => run('exec', { level: 1, voice: true });
@@ -209,4 +215,37 @@ test('H8 the invitee sees who invited them, only with the inviter\'s yes', { ski
   assert.match(without, /Start/, 'positive control: the opening screen rendered'); assert.doesNotMatch(without, /Marisol/i);
   assert.equal((await api('/api/invite/consent', { body: { show: true }, cookie: a.cookie })).json.ok, true);
   assert.match(await opening(a.json.codes[1]), /Marisol invited you/i); // the eyebrow is styled in capitals
+});
+
+// ---------- I. Capture and delivery (phase 4). Written before the code. ----------
+const BKEYS = ['governance', 'connectivity', 'coordination', 'literacy', 'process'];
+const hitOf = G => [...new Set(G.stalls.map(x => x.hw))].filter(h => BKEYS.includes(h)).sort();
+async function leadFor(email) {
+  const r = await api('/api/admin/leads?email=' + encodeURIComponent(email), { admin: true });
+  assert.equal(r.status, 200, 'admin leads failed: ' + JSON.stringify(r.json)); return r.json.lead;
+}
+test('I1 the name, organization and email reach the lead store with the barriers hit and the first move', { skip: live }, async () => {
+  // The typed run: its first move is in their own words (the chip run skips it, which stores "").
+  const r = await run('type', { level: 1, mode: 'type' }); assert.ok(r.reached, 'positive control: the run reached the map');
+  const lead = await leadFor(r.email); assert.ok(lead, 'no lead row for ' + r.email);
+  assert.equal(lead.first_name, 'Dana'); assert.equal(lead.org, 'Dana'); assert.equal(lead.email, r.email);
+  const hit = hitOf(r.G); assert.ok(hit.length > 0, 'positive control: this run hit at least one barrier');
+  assert.deepEqual([...lead.barriers].sort(), hit);
+  assert.ok(String(r.G.decision || '').length > 0, 'positive control: the run recorded a first move'); assert.equal(lead.first_move, r.G.decision);
+  assert.ok(lead.start_with && r.map.includes(lead.start_with), 'where to start is stored and matches the map');
+});
+test('I2 the map arrives by email within one minute and matches the on-screen map', { skip: live }, async () => {
+  const r = await exec(); const lead = await leadFor(r.email); assert.ok(lead && lead.email_id, 'no email id on the lead');
+  assert.ok(r.mapText.length > 200, 'positive control: the map text is there'); const firstLine = r.mapText.split('\n').find(l => /stuck in|handled/.test(l));
+  assert.ok(firstLine && r.map.includes(firstLine), 'positive control: the map text matches the screen');
+  let e = null; const t0 = Date.parse(lead.created_at);
+  while (Date.now() - t0 < 60e3) { e = (await api('/api/admin/email/' + lead.email_id, { admin: true })).json.email; if (e && e.last_event === 'delivered') break; await new Promise(res => setTimeout(res, 3000)); }
+  assert.equal(e && e.last_event, 'delivered', 'not delivered within one minute: ' + JSON.stringify(e && e.last_event));
+  assert.ok(String(e.text).includes(r.mapText), 'the email carries the map exactly as shown');
+});
+test('I3 the booking button opens the real calendar', async () => {
+  const r = await exec(); assert.ok(r.book, 'no booking button on the map');
+  const u = new URL(r.book); assert.equal(u.origin, 'https://cal.com'); assert.match(u.pathname, /^\/melissa\.m\.reeve\/[\w-]+$/);
+  assert.equal(u.searchParams.get('email'), r.email, 'the booking page is prefilled with their email');
+  const res = await fetch(u, { redirect: 'follow' }); assert.equal(res.status, 200, 'calendar page did not load');
 });

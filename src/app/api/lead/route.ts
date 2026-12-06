@@ -1,0 +1,23 @@
+import { normalizeLead, sendable, mapEmail } from "@/server/leads/core.mjs";
+import { leads } from "@/server/leads/store";
+import { sendEmail } from "@/server/resend";
+import { readSession } from "@/server/session";
+import { body, json } from "@/server/http";
+import { env } from "@/server/env";
+
+export const dynamic = "force-dynamic";
+
+// Phase 4 (I1, I2): reaching the map stores the lead and emails the map, once per run.
+// The run cookie must carry a person, which only /api/invite/redeem sets.
+export async function POST(req: Request) {
+  const s = readSession(req);
+  if (!s || !s.person) return json({ ok: false, reason: "no_session" }, 401);
+  const n = normalizeLead(await body(req));
+  if (!n.ok) return json(n, 400);
+  const row = await leads().insert({ ...n.lead, run_id: s.run, person_id: s.person });
+  if (row === "duplicate") return json({ ok: true, sent: false, reason: "duplicate" });
+  if (!sendable(row.email)) return json({ ok: true, sent: false, reason: "unsendable" });
+  const r = await sendEmail({ ...mapEmail(row), ...(env.replyTo ? { reply_to: env.replyTo } : {}) });
+  await leads().setEmail(row.id, "id" in r ? r.id : null, "error" in r ? r.error : null);
+  return json({ ok: true, sent: "id" in r });
+}

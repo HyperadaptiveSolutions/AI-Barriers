@@ -51,7 +51,8 @@ const CHECKS = {
     if (v.startsWith("sb_secret_") || v.startsWith("sb_publishable_")) return "is a Supabase key, not an Anthropic one";
     if (!v.startsWith("sk-ant-")) return "does not look like an Anthropic API key (expected an sk-ant- prefix)";
     return null;
-  }
+  },
+  resendKeyShape: () => (v) => (v.startsWith("re_") ? null : "does not look like a Resend API key (expected an re_ prefix)")
 };
 
 function checkFn(name) {

@@ -757,7 +757,7 @@ async function finish() {
   }
   caption("Your map is ready", "Who should we send your map to?", [], "Your name and company go at the top, so you can share it with your leadership team.");
   Object.assign(G.person, await form([{ k: "first", label: "First name", row: 1, ac: "given-name" }, { k: "last", label: "Last name", row: 1, ac: "family-name" }, { k: "org", label: "Organization", ac: "organization" }], "Continue"));
-  caption("", "Where should we send it?", [], "You'll also see it on the next screen. Prototype: nothing is sent or stored yet.");
+  caption("", "Where should we send it?", [], "You'll also see it on the next screen.");
   Object.assign(G.person, await form([{ k: "email", label: "Work email", email: true, ac: "email" }], "Show me my map"));
   return showMap();
 }
@@ -783,7 +783,7 @@ function mapText(m) {
     ["", "Built on the Hyperadaptive Model for AI Integration. © 2026 Melissa M. Reeve, CC BY 4.0. hyperadaptive.solutions/model"]).join("\n");
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-async function showMap() { await redeemOnce(); return showMap0(); }
+async function showMap() { await redeemOnce(); sendLead(); return showMap0(); }
 function showMap0() {
   layout(true); $("stage").hidden = true; $("line").hidden = true; $("strip").hidden = true; $("controls").replaceChildren(); $("controls").className = "controls"; if (TTS) TTS.stop().catch(() => {});
   const m = mapData(), status = el("p", { class: "fine", "aria-live": "polite" }), box = el("div", {});
@@ -803,7 +803,8 @@ function showMap0() {
     (m.handled || m.untested) ? el("p", { class: "fine", text: [m.handled, m.untested].filter(Boolean).join(" ") }) : null,
     el("div", { class: "lead" }, el("h3", { text: "Go deeper in 40 minutes" }), el("p", { text: "Bring your leadership team and run this together." }),
       el("ul", { class: "how" }, el("li", { text: "See where your answers differ from your peers'." }), el("li", { text: "Go one level down into a process you own." }), el("li", { text: "Make the first decision in the room and leave with it written down." })),
-      el("p", { class: "fine", text: "Prototype: nothing was sent or saved. In the web app this map goes to " + (G.person.email || "your inbox") + ", and this is where you book." })),
+      el("p", { class: "fine", text: "Your map is on its way to " + (G.person.email || "your inbox") + ". Want to talk it through? Book a time below." }),
+      el("p", {}, el("a", { class: "btn primary book", href: bookHref(), target: "_blank", rel: "noopener", text: "Book a time with Melissa" }))),
     invitePanel(), sharePanel(),
     el("div", { class: "acts" },
       DL ? el("button", { class: "btn primary", type: "button", text: "Save the map", onclick: () => { DL.save({ filename: "roi-map.html", data: "<!doctype html><meta charset=\"utf-8\"><title>Your map: finding the ROI in AI</title><pre style=\"font:15px/1.6 Arial,sans-serif;white-space:pre-wrap;max-width:820px;margin:40px auto;padding:0 20px;color:#1A1228\">" + esc(mapText(m)) + "</pre>" }).then(() => { status.textContent = "Saved."; }).catch(e => { status.textContent = e && e.code === "declined" ? "" : "The map could not be saved from this view. Copy it as text instead."; }); } }) : null,
@@ -815,7 +816,7 @@ function showMap0() {
   try { window.scrollTo(0, 0); } catch (e) {}
 }
 
-window.__roi = { G: () => G, S: () => S };
+window.__roi = { G: () => G, S: () => S, mapText: () => mapText(mapData()) };
 
 /* ---------- Phase 3: invite gate ---------- */
 let INVITER = null, INVITES = null, REDEEMED = false;
@@ -870,6 +871,23 @@ BACK.addEventListener("click", () => {
     return k < TOPICS.length ? topics(k) : execTally();
   });
 });
+/* Phase 4: capture and delivery (I1 to I3). Copy drafted in Melissa's voice, Dec 6. */
+const BOOK_URL = "https://cal.com/melissa.m.reeve/30min";
+function bookHref() {
+  const u = new URL(BOOK_URL), p = (G && G.person) || {}, name = [p.first, p.last].filter(Boolean).join(" ");
+  if (name) u.searchParams.set("name", name);
+  if (p.email) u.searchParams.set("email", p.email);
+  if (p.org) u.searchParams.set("organization", p.org);
+  return u.toString();
+}
+let LEAD_SENT = false;
+function sendLead() {
+  // Only after a successful redeem: the server needs the person on the run cookie.
+  if (LEAD_SENT || !INVITES) return; LEAD_SENT = true;
+  const p = G.person || {}, x = startAt();
+  postJSON("/api/lead", { first: p.first || "", last: p.last || "", org: p.org || "", email: p.email || "",
+    barriers: BKEYS.filter(h => whats(h).length), startWith: x ? x.name : "", firstMove: G.decision || "", mapText: mapText(mapData()) });
+}
 function sharePanel() {
   // Carries none of their answers and not their name (R6, H5).
   return el("div", { class: "say2" }, el("h3", { text: "Share this" }), el("p", { text: "It took me 12 minutes to see what's holding up our AI return. Worth it. It's invite only, so ask me for a link." }));
