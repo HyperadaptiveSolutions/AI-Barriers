@@ -6,12 +6,10 @@
 # Settings > Deployment Protection > Protection Bypass for Automation).
 name: acceptance
 #
-# Two triggers, because Vercel can report a ready deploy either way:
-#   repository_dispatch "vercel.deployment.success" (runs from the workflow
-#   file on main), and deployment_status (when Vercel creates GitHub deployments).
+# One trigger: deployment_status, which Vercel sends for every deploy and which
+# reports on the deployed commit. (Dec 6: repository_dispatch was removed. Both fired,
+# so every deploy was tested twice, and each run sent its own map emails.)
 on:
-  repository_dispatch:
-    types: [vercel.deployment.success]
   deployment_status:
   workflow_dispatch:
     inputs:

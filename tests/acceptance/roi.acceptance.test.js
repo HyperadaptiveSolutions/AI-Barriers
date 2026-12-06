@@ -238,7 +238,10 @@ test('I1 the name, organization and email reach the lead store with the barriers
 });
 test('I2 the map arrives by email within one minute and matches the on-screen map', { skip: live }, async () => {
   // The one walk per test run that sends a real email (to Resend's test inbox).
-  const r = await run('mail', { level: 1, realEmail: true }); const lead = await leadFor(r.email); assert.ok(lead && lead.email_id, 'no email id on the lead');
+  const r = await run('mail', { level: 1, realEmail: true });
+  // The lead row is written first and the email id a moment later, so wait up to 20 s for it.
+  let lead = null; for (let i = 0; i < 20 && !(lead && lead.email_id); i++) { lead = await leadFor(r.email); if (!(lead && lead.email_id)) await new Promise(res => setTimeout(res, 1000)); }
+  assert.ok(lead && lead.email_id, 'no email id on the lead');
   assert.ok(r.mapText.length > 200, 'positive control: the map text is there'); const firstLine = r.mapText.split('\n').find(l => /stuck in|handled/.test(l));
   assert.ok(firstLine && r.map.includes(firstLine), 'positive control: the map text matches the screen');
   // The walk may have finished minutes before this test runs (cached), so time it from the lead row:
