@@ -32,6 +32,12 @@ Read this at the start of every session. Update it before you finish.
 - The prototype still uses `window.claude` (absent on the live site, so it falls back) and keyword `classify` for typed answers. Phase 2 replaces the keyword path (R3).
 - Copy to review before launch (Melissa's words, unchanged): the about box says "In this prototype, what you type is read by Claude".
 
+## December 6, 2026 (afternoon): developer code and spend limits (branch, f70a911)
+- Developer code DEVD9U: invites.dev, never spent, refused in production. Keep it through the pilot wipe unless Melissa says otherwise.
+- Spend limits (Melissa's order: limits, then voice, then admin page): /api/sort answers only inside a run (401 no_session; admin header for golden), 40 per run per day, 200 per visitor per hour, 3000 per day for the app, over a limit = "fallback". Map email: 500 per day (lead kept, email_error daily_cap). Waitlist: 5 per visitor per hour (silent yes). rate_events applied.
+- CI on f70a911: rules 68/68, acceptance 27/27 (I2 green with RESEND_READ_KEY), golden 46/51 (90%) 5/5. rate_events shows run, visitor and all keys counted on the preview.
+- Next: phase 5 voice per docs/voice.md on branch claude/project-thread-gorbdc (ElevenLabs Brian). Needs ELEVENLABS_API_KEY from Melissa.
+
 ## December 6, 2026 (later): phase 4 with Melissa's copy (branch, 02c9063)
 - RESEND_API_KEY set (sending-only, Preview+Production); MAP_REPLY_TO set (Production only).
 - Her email copy, booking cal.com/melissa.m.reeve/roi-map (name+email prefill), program links from hyperadaptive.solutions/programs on the map.
