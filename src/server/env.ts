@@ -1,4 +1,5 @@
 import "server-only";
+import { DEFAULT_VOICE, DEFAULT_LIVE_MODEL, DEFAULT_STUDIO_MODEL } from "@/server/voice/core.mjs";
 
 // Lazy accessors, copied in pattern from terrain-read on 2026-12-05. Only a
 // route handler reaches into env.*, so a missing variable fails that request,
@@ -40,6 +41,20 @@ export const env = {
   /** Phase 4. Optional reply-to address for the map email, set by Melissa. */
   get replyTo(): string | null {
     return process.env.MAP_REPLY_TO || null;
+  },
+  /** Phase 5. Speaks the screens. Read only by src/server/voice/eleven.ts. */
+  get elevenLabsApiKey(): string {
+    return required("ELEVENLABS_API_KEY");
+  },
+  /** Phase 5. Melissa's clone by default; flippable without a deploy. */
+  get voiceId(): string {
+    return process.env.VOICE_ID || DEFAULT_VOICE;
+  },
+  get voiceLiveModel(): string {
+    return process.env.VOICE_LIVE_MODEL || DEFAULT_LIVE_MODEL;
+  },
+  get voiceStudioModel(): string {
+    return process.env.VOICE_STUDIO_MODEL || DEFAULT_STUDIO_MODEL;
   },
   /** Local runs only: "memory" keeps invites in memory. Refused on Vercel. */
   get inviteStore(): "memory" | "supabase" {

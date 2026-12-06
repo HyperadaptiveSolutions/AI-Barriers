@@ -43,6 +43,9 @@ async function walk({ level = 1, mode = 'chip', width = 1280, have = ['no', 'no'
     const tts = { speak: t => { window.__spoken.push(String(t)); return Promise.resolve(); }, stop: () => Promise.resolve(), onState: () => {} };
     window.claude = { use: n => Promise.resolve(n === 'tts' ? tts : null) };
   });
+  // Phase 5: the other walks collect lines without fetching audio, so CI spends no ElevenLabs characters
+  // outside J1 and J2. (voice.js reads __voiceDry; the prototype page ignores it.)
+  else await p.addInitScript(() => { window.__voiceDry = true; });
   await p.goto(process.env.ROI_URL ? withQuery(pageUrl, 'invite=' + await freshCode()) : pageUrl); await p.waitForTimeout(500);
   const vis = async s => (await p.locator(s).count()) > 0 && await p.locator(s).first().isVisible();
   // Phase 4: one address per walk, so I1 finds this walk's lead. Only the I2 walk (realEmail) uses Resend's
@@ -265,3 +268,46 @@ test('I3 the booking button opens the real calendar', async () => {
   assert.equal(u.searchParams.get('email'), r.email, 'the booking page is prefilled with their email');
   const res = await fetch(u, { redirect: 'follow' }); assert.equal(res.status, 200, 'calendar page did not load');
 });
+
+// ---------- J. Voice on the live site (phase 5). Written before the code. ----------
+// The real voice script (public/roi/voice.js) logs each line to window.__voiceLog:
+// { text, at (speak called, ms), playing (audio started, ms) | null, error | null }.
+const voiceLive = process.env.ROI_URL ? false : 'needs a live build (ROI_URL)';
+async function voicePage() {
+  const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  const p = await b.newPage({ viewport: { width: 1280, height: 860 } });
+  await p.goto(withQuery(pageUrl, 'invite=' + await freshCode())); await p.waitForTimeout(800);
+  return { b, p };
+}
+const vlog = p => p.evaluate(() => (window.__voiceLog || []).map(x => ({ ...x })));
+const nextScreen = async p => { const btn = p.locator('#controls .btn.primary'); if (await btn.count() && await btn.first().isVisible()) await btn.first().click(); else await p.locator('#controls .btn').first().click(); };
+test('J1 every screen speaks within one second of appearing', { skip: voiceLive }, async () => {
+  const { b, p } = await voicePage();
+  try {
+    await p.waitForTimeout(1500);
+    for (let i = 0; i < 6; i++) { await nextScreen(p); await p.waitForTimeout(1500); }
+    const log = await vlog(p);
+    assert.ok(log.length >= 6, 'positive control: at least six lines were spoken, got ' + log.length);
+    for (const x of log) {
+      assert.equal(x.error, null, 'voice error on: ' + x.text.slice(0, 60));
+      assert.ok(x.playing !== null && x.playing - x.at < 1000, 'slow or silent (' + (x.playing === null ? 'never played' : (x.playing - x.at) + ' ms') + '): ' + x.text.slice(0, 60));
+    }
+  } finally { await b.close(); }
+});
+test('J2 "Voice off" stops speech at once and stays off for the run', { skip: voiceLive }, async () => {
+  const { b, p } = await voicePage();
+  try {
+    await nextScreen(p);
+    for (let i = 0; i < 20 && !(await vlog(p)).some(x => x.playing !== null); i++) await p.waitForTimeout(100);
+    assert.ok((await vlog(p)).some(x => x.playing !== null), 'positive control: something was playing');
+    await p.click('#voice'); const offAt = await p.evaluate(() => performance.now());
+    await p.waitForTimeout(200);
+    assert.equal(await p.evaluate(() => window.__voiceAudioPlaying()), false, 'still playing 200 ms after Voice off');
+    assert.match(await p.locator('#voice').innerText(), /Voice off/);
+    for (let i = 0; i < 3; i++) { await nextScreen(p); await p.waitForTimeout(1200); }
+    const after = (await vlog(p)).filter(x => x.at > offAt);
+    assert.equal(after.length, 0, 'spoke after Voice off: ' + after.map(x => x.text.slice(0, 40)).join(' | '));
+    assert.match(await p.locator('#voice').innerText(), /Voice off/, 'still off three screens later');
+  } finally { await b.close(); }
+});
+test('J3 the mic turns speech into text in the answer box', { todo: 'waiting on Melissa: mic with ElevenLabs transcription, or typing only for the pilot' }, () => {});

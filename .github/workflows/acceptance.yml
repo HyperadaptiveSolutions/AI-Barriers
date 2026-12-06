@@ -58,6 +58,13 @@ jobs:
         env:
           BASE_URL: ${{ steps.target.outputs.url }}
           BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      - name: Record new fixed voice lines (previews only; skips lines already recorded)
+        if: github.event.deployment.environment != 'Production' && hashFiles('scripts/record-voice.mjs') != ''
+        continue-on-error: true
+        run: node scripts/record-voice.mjs
+        env:
+          ROI_URL: ${{ steps.target.outputs.url }}/?x-vercel-protection-bypass=${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}&x-vercel-set-bypass-cookie=true
+          ROI_ADMIN_SECRET: ${{ secrets.ADMIN_SECRET }}
       - name: Acceptance suite against the deploy
         if: always()
         run: bash .github/scripts/run.sh acceptance npm run test:acceptance

@@ -1,0 +1,10 @@
+export declare const DEFAULT_VOICE: string;
+export declare const DEFAULT_LIVE_MODEL: string;
+export declare const DEFAULT_STUDIO_MODEL: string;
+export declare const FALLBACK_MODEL: string;
+export declare const MAX_CHARS: number;
+export declare function cleanText(v: unknown): string | null;
+export declare function keyFor(voice: string, model: string, text: string): string;
+export declare function ttsRules(o: { run: string; visitor: string | null }): { key: string; limit: number; windowMin: number }[];
+export declare function parseRecord(body: unknown): { ok: true; texts: string[] } | { ok: false; error: string };
+export declare function elevenRequest(o: { apiKey: string; voice: string; model: string; text: string; stream: boolean }): { url: string; init: RequestInit };
