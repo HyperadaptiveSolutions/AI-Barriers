@@ -14,6 +14,7 @@ import { env } from "@/server/env";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request): Promise<Response> {
+  const t0 = Date.now();
   const admin = isAdmin(req);
   const s = admin ? null : readSession(req);
   if (!admin && !s) return json({ error: "no_session" }, 401);
@@ -26,9 +27,11 @@ export async function POST(req: Request): Promise<Response> {
     voiceStore().get(keyFor(env.voiceId, env.voiceStudioModel, text)).catch(() => null),
     s ? take(counter(), "tts", ttsRules({ run: s.run, visitor: visitorOf(req) })).then((r) => r.ok) : Promise.resolve(true),
   ]);
+  console.log(`tts: lookup+limit ${Date.now() - t0} ms, ${recorded ? "recorded" : "live"}`);
   if (recorded) return audio(recorded, "recorded", "private, max-age=86400");
   if (!allowed) return json({ error: "limit" }, 429);
   const live = await synth(text, env.voiceLiveModel, { stream: true, fallback: true });
+  console.log(`tts: first byte from ElevenLabs at ${Date.now() - t0} ms`);
   if (!live) return json({ error: "voice_unavailable" }, 502);
   return audio(live.body!, "live", "no-store");
 }

@@ -53,8 +53,9 @@
     ctrl = typeof AbortController === "function" ? new AbortController() : null;
     return fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: entry.text }), credentials: "same-origin", signal: ctrl ? ctrl.signal : undefined })
       .then(function (r) {
+        entry.res = performance.now(); entry.source = r.headers.get("x-voice-source");
         if (!r.ok) throw new Error("tts " + r.status);
-        if (my !== seq) return;
+        if (my !== seq) { entry.replaced = true; return; }
         el.addEventListener("playing", function () { if (my === seq && entry.playing === null) entry.playing = performance.now(); }, { once: true });
         var MS = window.ManagedMediaSource || window.MediaSource;
         var mp3 = /audio\/mpeg/.test(r.headers.get("content-type") || "");
@@ -62,7 +63,7 @@
         if (mp3 && r.body && MS && MS.isTypeSupported && MS.isTypeSupported("audio/mpeg")) return stream(r.body, MS, my);
         return r.blob().then(function (b) { if (my !== seq) return; url = URL.createObjectURL(b); el.src = url; active = true; return el.play(); });
       })
-      .catch(function (e) { if (my === seq) { active = false; if (!(e && e.name === "AbortError")) entry.error = String((e && e.message) || e); } });
+      .catch(function (e) { if (my !== seq) entry.replaced = true; if (my === seq) { active = false; if (!(e && e.name === "AbortError")) entry.error = String((e && e.message) || e); } });
   }
   window.__voiceAudioPlaying = function () { return active && !el.paused && !el.ended; };
   var tts = { speak: speak, stop: stop, onState: function () {} };

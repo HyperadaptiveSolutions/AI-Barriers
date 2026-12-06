@@ -301,7 +301,7 @@ test('J1 every screen speaks within one second of appearing', { skip: voiceLive 
     assert.ok(log.length >= 6, 'positive control: at least six lines were spoken, got ' + log.length);
     for (const x of log) {
       assert.equal(x.error, null, 'voice error on: ' + x.text.slice(0, 60));
-      assert.ok(x.playing !== null && x.playing - x.at < 1000, 'slow or silent (' + (x.playing === null ? 'never played' : (x.playing - x.at) + ' ms') + '): ' + x.text.slice(0, 60));
+      assert.ok(x.playing !== null && x.playing - x.at < 1000, 'slow or silent (' + (x.playing === null ? 'never played' : (x.playing - x.at) + ' ms') + '; response ' + (x.res ? Math.round(x.res - x.at) + ' ms, ' + x.source : 'none') + (x.replaced ? ', replaced by the next line' : '') + '): ' + x.text.slice(0, 60));
     }
   } finally { await b.close(); }
 });
