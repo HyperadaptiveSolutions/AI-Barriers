@@ -203,7 +203,8 @@ test('H6 every run records who invited whom', { skip: live }, async () => {
   assert.equal(pa.first_name, 'Avery', 'positive control: the person row is readable');
   assert.equal(pa.invited_by, null); assert.equal(pb.invited_by, a.json.personId); assert.equal(pb.invite_code, a.json.codes[0]);
 });
-test('H7 an invite expires 14 days after it is issued', { skip: live }, async () => {
+// Melissa, Dec 6 (decision card): H7 makes back-dated codes, which production refuses by design, so it runs on previews only.
+test('H7 an invite expires 14 days after it is issued', { skip: live || (process.env.ROI_PRODUCTION === '1' ? 'back-dating is off in production; runs on every preview' : false) }, async () => {
   const fresh = await freshCode(Date.now() - 13 * 864e5); assert.equal((await api('/api/invite/start', { body: { code: fresh } })).json.ok, true, 'positive control: 13 days old still works');
   const old = await freshCode(Date.now() - 15 * 864e5);
   const r = await api('/api/invite/start', { body: { code: old } }); assert.equal(r.json.ok, false); assert.equal(r.json.reason, 'expired');

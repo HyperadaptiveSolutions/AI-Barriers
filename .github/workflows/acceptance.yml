@@ -67,6 +67,7 @@ jobs:
           ROI_RESEND_READ_KEY: ${{ secrets.RESEND_READ_KEY }}
           # The one real email (I2) is sent only when production deploys. Previews send none.
           ROI_SEND_EMAIL: ${{ github.event.deployment.environment == 'Production' && '1' || '' }}
+          ROI_PRODUCTION: ${{ github.event.deployment.environment == 'Production' && '1' || '' }}
       - name: Golden set (G1 to G5) through the deploy's /api/sort
         if: always()
         run: |
