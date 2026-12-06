@@ -236,7 +236,9 @@ test('I1 the name, organization and email reach the lead store with the barriers
   assert.ok(String(r.G.decision || '').length > 0, 'positive control: the run recorded a first move'); assert.equal(lead.first_move, r.G.decision);
   assert.ok(lead.start_with && r.map.includes(lead.start_with), 'where to start is stored and matches the map');
 });
-test('I2 the map arrives by email within one minute and matches the on-screen map', { skip: live }, async () => {
+// I2 sends a real email, so it runs only on production deploys (Melissa, Dec 6: Resend free plan, keep sends low).
+const mailRun = live || (process.env.ROI_SEND_EMAIL === '1' ? false : 'sends a real email: production deploys only (ROI_SEND_EMAIL=1)');
+test('I2 the map arrives by email within one minute and matches the on-screen map', { skip: mailRun }, async () => {
   // The one walk per test run that sends a real email (to Resend's test inbox).
   const r = await run('mail', { level: 1, realEmail: true });
   // The lead row is written first and the email id a moment later, so wait up to 20 s for it.

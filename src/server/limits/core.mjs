@@ -9,7 +9,9 @@ export const sortRules = ({ run, visitor }) => [
   { key: "all", limit: 3000, windowMin: 1440 },              // a daily ceiling for the whole app
 ];
 /** The map email: one per run already; this is the daily ceiling. */
-export const emailRules = () => [{ key: "all", limit: 500, windowMin: 1440 }];
+// 80 a day keeps the app under the Resend free plan's 100 (Melissa stays on free for now, Dec 6).
+// Raise with EMAIL_DAILY_CAP once she upgrades.
+export const emailRules = (cap = 80) => [{ key: "all", limit: cap, windowMin: 1440 }];
 /** The waitlist: stops a script filling it. */
 export const waitlistRules = (visitor) => (visitor ? [{ key: "visitor:" + visitor, limit: 5, windowMin: 60 }] : []);
 

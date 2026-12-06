@@ -53,6 +53,11 @@ export const env = {
   get allowBackdating(): boolean {
     return process.env.VERCEL_ENV !== "production";
   },
+  /** Map emails per day, app-wide. Default 80, under the Resend free plan's 100. */
+  get emailDailyCap(): number {
+    const n = Number(process.env.EMAIL_DAILY_CAP);
+    return Number.isInteger(n) && n > 0 ? n : 80;
+  },
   /** Melissa's reusable developer code works on previews and local runs, never in production. */
   get allowDevCode(): boolean {
     return process.env.VERCEL_ENV !== "production";

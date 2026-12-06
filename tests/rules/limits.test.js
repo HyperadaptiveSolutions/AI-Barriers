@@ -31,7 +31,9 @@ test('the shipped limits: sorter per run, per visitor and per day; email per day
   const r = L.sortRules({ run: 'R', visitor: 'V' });
   assert.deepEqual(r.map(x => [x.key, x.limit, x.windowMin]), [['run:R', 40, 1440], ['visitor:V', 200, 60], ['all', 3000, 1440]]);
   assert.deepEqual(L.sortRules({ run: 'R', visitor: null }).map(x => x.key), ['run:R', 'all'], 'no IP, no visitor rule');
-  assert.deepEqual(L.emailRules().map(x => [x.key, x.limit, x.windowMin]), [['all', 500, 1440]]);
+  // Dec 6: 80 a day by default, under the Resend free plan's 100 (Melissa stays on free for now).
+  assert.deepEqual(L.emailRules().map(x => [x.key, x.limit, x.windowMin]), [['all', 80, 1440]]);
+  assert.equal(L.emailRules(400)[0].limit, 400, 'raised by EMAIL_DAILY_CAP after an upgrade');
   assert.deepEqual(L.waitlistRules('V').map(x => [x.key, x.limit, x.windowMin]), [['visitor:V', 5, 60]]);
 });
 

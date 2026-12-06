@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   if (row === "duplicate") return json({ ok: true, sent: false, reason: "duplicate" });
   if (!sendable(row.email)) return json({ ok: true, sent: false, reason: "unsendable" });
   // The daily email ceiling: the lead is kept, the email is not sent, and the row says why.
-  if (!(await take(counter(), "email", emailRules())).ok) { await leads().setEmail(row.id, null, "daily_cap"); return json({ ok: true, sent: false, reason: "daily_cap" }); }
+  if (!(await take(counter(), "email", emailRules(env.emailDailyCap))).ok) { await leads().setEmail(row.id, null, "daily_cap"); return json({ ok: true, sent: false, reason: "daily_cap" }); }
   // The two invites from this run go in the P.S. (unspent ones only).
   const origin = new URL(req.url).origin;
   const invites = (await store().listOwned(s.person)).filter((i) => !i.spent_at).map((i) => `${origin}/?invite=${i.code}`);
