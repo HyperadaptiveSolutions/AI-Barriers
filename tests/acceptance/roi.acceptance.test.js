@@ -279,6 +279,9 @@ async function voicePage() {
   await p.goto(withQuery(pageUrl, 'invite=' + await freshCode())); await p.waitForTimeout(800);
   return { b, p };
 }
+// A person takes at least a moment on each screen. Move on only once the newest line has had 1.5 s,
+// so a screen that arrives late (the sorter thinking) is not skipped before it can speak.
+const settle = async p => { await p.waitForTimeout(1500); for (let i = 0; i < 40; i++) { const gap = await p.evaluate(() => { const l = window.__voiceLog || []; return l.length ? performance.now() - l[l.length - 1].at : 1e9; }); if (gap >= 1500) return; await p.waitForTimeout(1500 - gap + 50); } };
 const vlog = p => p.evaluate(() => (window.__voiceLog || []).map(x => ({ ...x })));
 // Moves one screen on, whatever the screen asks for (a pick, an answer, a button). Waits while the sorter thinks.
 const nextScreen = async p => {
@@ -296,7 +299,7 @@ test('J1 every screen speaks within one second of appearing', { skip: voiceLive 
   const { b, p } = await voicePage();
   try {
     await p.waitForTimeout(1500);
-    for (let i = 0; i < 9; i++) { await nextScreen(p); await p.waitForTimeout(1500); } // nine moves: the opening is silent by design (no sound before a click), and the sorter can hold a screen
+    for (let i = 0; i < 9; i++) { await nextScreen(p); await settle(p); } // nine moves: the opening is silent by design (no sound before a click), and the sorter can hold a screen
     const log = await vlog(p);
     assert.ok(log.length >= 6, 'positive control: at least six lines were spoken, got ' + log.length);
     for (const x of log) {
