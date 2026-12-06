@@ -3,9 +3,9 @@ import { env } from "@/server/env";
 import { serviceRoleClient } from "@/server/supabase";
 import type { Lead } from "./core.mjs";
 
-export type LeadRow = Lead & { id: string; run_id: string; person_id: string | null; email_id: string | null; email_error: string | null; created_at: string };
+export type LeadRow = Lead & { id: string; run_id: string; person_id: string | null; source_partner: string | null; email_id: string | null; email_error: string | null; created_at: string };
 export interface LeadStore {
-  insert(row: Lead & { run_id: string; person_id: string | null }): Promise<LeadRow | "duplicate">;
+  insert(row: Lead & { run_id: string; person_id: string | null; source_partner: string | null }): Promise<LeadRow | "duplicate">;
   setEmail(id: string, emailId: string | null, error: string | null): Promise<void>;
   latestFor(email: string): Promise<LeadRow | null>;
 }

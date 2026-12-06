@@ -57,6 +57,16 @@ Tests to add for format 4: a session code groups the solo runs, the facilitator 
 - H7 An invite expires 14 days after it is issued. An expired link shows the waitlist screen.
 - H8 The invitee sees who invited them ("Dana invited you"), and only when the inviter said yes (since Dec 6: by sending invites from the email screen, which names them).
 
+Partner attribution (added on Melissa's instruction, December 6, 2026). A lead who comes in on a partner's code belongs to that partner; the tag follows one referral hop, then stops.
+- H9 Batch issue creates exactly N unspent codes tagged with the partner and session label, at hop 0, expiring in 14 days.
+- H10 Batch issue is refused without the admin credential, for an unknown partner, and for a count outside 1 to 12.
+- H11 A run started on a tagged code writes source_partner to the lead row.
+- H12 Finishing on a hop-0 code issues two codes with the same partner at hop 1.
+- H13 Finishing on a hop-1 code issues two ordinary codes, and that finisher's lead row still carries the partner.
+- H14 A batch code shows no "invited you" line.
+- H15 No partner slug, partner name or session label appears in any participant-facing text, the map, the map email or the share card.
+- H16 Regression: H1 to H8 pass unchanged for ordinary codes.
+
 **I. Capture and delivery.**
 - I1 The name, organization and email reach the lead store with the barriers hit and the first move.
 - I2 The map arrives by email within one minute and matches the on-screen map.

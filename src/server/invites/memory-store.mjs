@@ -1,13 +1,16 @@
 // In-memory store with the same contract as the Supabase store. Tests only.
 export function memoryStore() {
-  const invites = new Map(), people = new Map(), runs = new Map(), waitlist = [], failures = [];
+  const invites = new Map(), partners = new Map(), people = new Map(), runs = new Map(), waitlist = [], failures = [];
   return {
-    _dump: () => ({ invites, people, runs, waitlist }),
+    _dump: () => ({ invites, partners, people, runs, waitlist }),
     async getInvite(code) { return invites.get(code) ?? null; },
     async getPerson(id) { return people.get(id) ?? null; },
+    async getPartner(slug) { return partners.get(slug) ?? null; },
+    async insertPartner(row) { if (partners.has(row.slug)) return "exists"; partners.set(row.slug, { ...row }); return "ok"; },
     async insertRun(run) { runs.set(run.id, { ...run }); },
     async insertInvites(list) {
       if (list.some((i) => invites.has(i.code))) return "collision";
+      if (list.some((i) => i.source_partner && !partners.has(i.source_partner))) throw new Error("foreign key: partner");
       for (const i of list) invites.set(i.code, { ...i });
       return "ok";
     },

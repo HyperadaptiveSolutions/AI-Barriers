@@ -142,3 +142,67 @@ test("an ordinary code is still spent after one run, even where dev codes are on
   assert.equal((await C.completeRun(s, { runId: r.runId, code, firstName: "Dana", email: "dana@example.com" }, T0, undefined, { allowDev: true })).ok, true);
   assert.deepEqual(await C.startRun(s, code, T0, { allowDev: true }), { ok: false, reason: "spent" });
 });
+
+// ---- H9 to H14 as pure logic: partner attribution (R5 addition, Melissa, Dec 6). The live checks are in the acceptance suite.
+const PT = { slug: "acme-advisors", name: "Acme Advisors" };
+const partnered = async () => { const s = M.memoryStore(); assert.equal((await C.addPartner(s, PT, T0)).ok, true); return s; };
+const batchOf = (s, count = 2, partner = PT.slug) => C.issuePartnerBatch(s, { partner, session: "Acme Jan 14", count }, T0);
+
+test("H9 a partner batch is N unspent codes, tagged, at hop 0, no owner, 14 days", async () => {
+  const s = await partnered(); const r = await batchOf(s, 5);
+  assert.equal(r.ok, true); assert.equal(r.codes.length, 5); assert.equal(new Set(r.codes).size, 5);
+  for (const c of r.codes) {
+    const i = s._dump().invites.get(c); assert.ok(K.isWellFormed(c));
+    assert.equal(i.source_partner, PT.slug); assert.equal(i.partner_hop, 0); assert.equal(i.session_label, "Acme Jan 14");
+    assert.equal(i.owner, null); assert.equal(i.spent_at, null); assert.equal(Date.parse(i.expires_at) - Date.parse(i.issued_at), 14 * DAY);
+  }
+  assert.equal(s._dump().invites.size, 5, "exactly N codes, nothing else");
+});
+test("H10 a batch is refused for an unknown partner, a bad count or a missing session label", async () => {
+  const s = await partnered();
+  assert.equal((await batchOf(s, 1)).ok, true, "positive control"); assert.equal((await batchOf(s, 12)).ok, true, "positive control: 12");
+  assert.deepEqual(await batchOf(s, 1, "nobody"), { ok: false, reason: "partner" });
+  for (const n of [0, 13, -1, 2.5, "3", null]) assert.deepEqual(await batchOf(s, n), { ok: false, reason: "count" }, String(n));
+  for (const session of ["", "  ", "x".repeat(81), 7, null]) assert.deepEqual(await C.issuePartnerBatch(s, { partner: PT.slug, session, count: 1 }, T0), { ok: false, reason: "session" }, String(session));
+  assert.equal(s._dump().invites.size, 13, "refused batches create nothing");
+});
+test("partners: lowercase slug and a name are required, and a slug is added once", async () => {
+  const s = M.memoryStore();
+  for (const slug of ["Acme", "a", "acme advisors", "-acme", "x".repeat(41), "acme_1"]) assert.deepEqual(await C.addPartner(s, { slug, name: "Acme" }, T0), { ok: false, reason: "slug" }, slug);
+  assert.deepEqual(await C.addPartner(s, { slug: "acme", name: " " }, T0), { ok: false, reason: "name" });
+  assert.equal((await C.addPartner(s, { slug: "acme-2", name: "Acme" }, T0)).ok, true);
+  assert.deepEqual(await C.addPartner(s, { slug: "acme-2", name: "Other" }, T0), { ok: false, reason: "exists" });
+});
+test("H12 finishing on a hop-0 code issues two codes with the same partner at hop 1", async () => {
+  const s = await partnered(); const [code] = (await batchOf(s, 1)).codes;
+  const a = await finish(s, code, (await C.startRun(s, code, T0)).runId); assert.equal(a.ok, true);
+  for (const c of a.codes) { const i = s._dump().invites.get(c); assert.equal(i.owner, a.personId, "positive control: the new code"); assert.equal(i.source_partner, PT.slug); assert.equal(i.partner_hop, 1); }
+});
+test("H13 finishing on a hop-1 code issues two ordinary codes; an ordinary code's codes stay ordinary", async () => {
+  const s = await partnered(); const [code] = (await batchOf(s, 1)).codes;
+  const a = await finish(s, code, (await C.startRun(s, code, T0)).runId);
+  const b = await finish(s, a.codes[0], (await C.startRun(s, a.codes[0], T0)).runId); assert.equal(b.ok, true);
+  const c = await finish(s, b.codes[0], (await C.startRun(s, b.codes[0], T0)).runId); assert.equal(c.ok, true);
+  for (const x of [...b.codes, ...c.codes]) { const i = s._dump().invites.get(x); assert.ok(i.owner, "positive control"); assert.equal(i.source_partner, null); assert.equal(i.partner_hop, null); assert.equal(i.session_label, null); }
+});
+test("H11 the run's partner, for the lead row: the tag at hop 0 and hop 1, null otherwise", async () => {
+  const s = await partnered(); const [code] = (await batchOf(s, 1)).codes; const plain = await seed(s);
+  assert.equal(await C.partnerOf(s, code), PT.slug);
+  const a = await finish(s, code, (await C.startRun(s, code, T0)).runId);
+  assert.equal(await C.partnerOf(s, code), PT.slug, "still known after the code is spent");
+  assert.equal(await C.partnerOf(s, a.codes[0]), PT.slug, "hop 1");
+  const b = await finish(s, a.codes[0], (await C.startRun(s, a.codes[0], T0)).runId);
+  assert.equal(await C.partnerOf(s, b.codes[0]), null, "hop 2 is ordinary");
+  assert.equal(await C.partnerOf(s, plain), null);
+});
+test("H14 a batch code has no inviter", async () => {
+  const s = await partnered(); const [code] = (await batchOf(s, 1)).codes;
+  const r = await C.startRun(s, code, T0); assert.equal(r.ok, true); assert.equal(r.inviter, null);
+});
+test("H15 nothing the participant's browser gets back names the partner", async () => {
+  const s = await partnered(); const [code] = (await batchOf(s, 1)).codes;
+  const st = await C.startRun(s, code, T0); const f = await finish(s, code, st.runId);
+  const out = JSON.stringify({ inviter: st.inviter, ok: st.ok }) + JSON.stringify(f);
+  assert.ok(out.includes(f.codes[0]), "positive control: the reply carries the new codes");
+  for (const x of [PT.slug, PT.name, "Acme Jan 14", "partner", "session_label"]) assert.ok(!out.includes(x), x);
+});

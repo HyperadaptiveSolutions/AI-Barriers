@@ -16,7 +16,8 @@
     "test": "node --test \"tests/rules/*.test.js\"",
     "test:rules": "node --test \"tests/rules/*.test.js\"",
     "test:acceptance": "node --test tests/acceptance/roi.acceptance.test.js",
-    "test:golden": "node --test tests/golden/golden.test.js"
+    "test:golden": "node --test tests/golden/golden.test.js",
+    "batch": "node scripts/issue-batch.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

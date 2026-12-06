@@ -1,6 +1,7 @@
 import { normalizeLead, sendable, mapEmail } from "@/server/leads/core.mjs";
 import { leads } from "@/server/leads/store";
 import { store } from "@/server/invites/store";
+import { partnerOf } from "@/server/invites/core.mjs";
 import { sendEmail } from "@/server/resend";
 import { readSession } from "@/server/session";
 import { body, json } from "@/server/http";
@@ -17,7 +18,8 @@ export async function POST(req: Request) {
   if (!s || !s.person) return json({ ok: false, reason: "no_session" }, 401);
   const n = normalizeLead(await body(req));
   if (!n.ok) return json(n, 400);
-  const row = await leads().insert({ ...n.lead, run_id: s.run, person_id: s.person });
+  // R5 addition (Dec 6): a run on a partner's code (hop 0 or hop 1) belongs to that partner. Stored only, never shown.
+  const row = await leads().insert({ ...n.lead, run_id: s.run, person_id: s.person, source_partner: await partnerOf(store(), s.code) });
   if (row === "duplicate") return json({ ok: true, sent: false, reason: "duplicate" });
   if (!sendable(row.email)) return json({ ok: true, sent: false, reason: "unsendable" });
   // The daily email ceiling: the lead is kept, the email is not sent, and the row says why.

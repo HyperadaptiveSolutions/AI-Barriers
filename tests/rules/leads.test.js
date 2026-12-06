@@ -49,3 +49,15 @@ test('the screen and the email book the same calendar, and the prototype notes a
   assert.match(js, /class: "btn primary book"/); assert.match(js, /postJSON\("\/api\/lead"/);
   assert.doesNotMatch(js, /Prototype: nothing/);
 });
+
+// H15 (R5 addition, Dec 6): the lead row carries source_partner, and the map email never shows it.
+test('H15 the map email shows no partner slug, even when the lead row carries one', () => {
+  const lead = { ...core.normalizeLead(good).lead, source_partner: 'acme-advisors' };
+  const m = core.mapEmail(lead, { invites: ['https://x.test/?invite=ACDEFG'] });
+  assert.ok(m.text.includes('Dana') && m.html.includes('Dana'), 'positive control: the email has the name');
+  for (const t of [m.text, m.html, m.subject]) assert.doesNotMatch(t, /acme-advisors/i);
+});
+test('the lead route stores the run\'s partner on the lead row (H11)', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'src', 'app', 'api', 'lead', 'route.ts'), 'utf8');
+  assert.match(src, /partnerOf\(/); assert.match(src, /source_partner/);
+});

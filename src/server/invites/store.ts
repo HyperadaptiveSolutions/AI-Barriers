@@ -14,6 +14,13 @@ function supabaseStore(): InviteStore {
   return {
     getInvite: (code) => one(db().from("invites").select("*").eq("code", code).maybeSingle()),
     getPerson: (id) => one(db().from("people").select("*").eq("id", id).maybeSingle()),
+    getPartner: (slug) => one(db().from("partners").select("*").eq("slug", slug).maybeSingle()),
+    async insertPartner(row) {
+      const { error } = await db().from("partners").insert(row);
+      if (!error) return "ok";
+      if (error.code === "23505") return "exists";
+      throw new Error(error.message);
+    },
     async insertRun(run) { await one(db().from("runs").insert(run)); },
     async insertInvites(list) {
       const { error } = await db().from("invites").insert(list);
