@@ -57,6 +57,7 @@ async function page({ tts = 'ok', init } = {}) {
     const u = new URL(r.request().url());
     if (u.pathname === '/') return r.fulfill({ contentType: 'text/html', body: '<!doctype html><script src="/roi/voice.js"></script><p>hi</p>' });
     if (u.pathname === '/roi/voice.js') return r.fulfill({ contentType: 'text/javascript', body: SCRIPT });
+    if (u.pathname === '/api/tts' && r.request().method() === 'GET') return r.fulfill({ status: 204, body: '' }); // the page's warm-up, not a spoken line
     if (u.pathname === '/api/tts') { calls.push(JSON.parse(r.request().postData())); return tts === 'ok' ? r.fulfill({ contentType: 'audio/wav', body: wav() }) : tts === 'mp3' ? r.fulfill({ contentType: 'audio/mpeg', body: MP3 }) : r.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"voice_unavailable"}' }); }
     return r.fulfill({ status: 404, body: '' });
   });
@@ -180,4 +181,9 @@ test('recorded lines come from a content-addressed URL; anything else is refused
   }
   const missing = await fetch(base + '/api/voice/KuFcUre8cJvblz9CHKun/eleven_v4/' + 'a'.repeat(64) + '.mp3', { headers: H });
   assert.equal(missing.status, 404); assert.equal(missing.headers.get('cache-control'), 'no-store', 'a missing line is not cached, so a new recording shows up');
+});
+test('the warm-up: GET /api/tts answers 204 with nothing in it, and needs no run', async () => {
+  const r = await fetch(base + '/api/tts', { headers: H });
+  assert.equal(r.status, 204); assert.equal(await r.text(), '');
+  assert.equal((await fetch(base + '/api/tts', { method: 'POST', headers: H, body: JSON.stringify({ text: 'Hello.' }) })).status, 401, 'positive control: speaking still needs a run');
 });

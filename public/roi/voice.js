@@ -7,6 +7,11 @@
 (function () {
   if (window.claude) return; // a host, or the E1 test shim, already provides the capabilities
   var log = (window.__voiceLog = []);
+  // Warm the two voice routes while the opening screen shows (it is silent by design), so the first
+  // spoken line does not wait for a cold server. Fire and forget; a failure changes nothing.
+  if (!window.__voiceDry && location.pathname === "/") {
+    try { fetch("/api/tts", { method: "GET", credentials: "same-origin" }).catch(function () {}); fetch("/api/voice/warm", { credentials: "same-origin" }).catch(function () {}); } catch (e) {}
+  }
   var el = new Audio();
   el.preload = "auto";
   var seq = 0, ctrl = null, url = null, active = false;

@@ -13,6 +13,13 @@ import { env } from "@/server/env";
 //   429 over a spend limit, 502 ElevenLabs failed. The page treats every non-200 as "stay in text".
 export const dynamic = "force-dynamic";
 
+// GET /api/tts: a warm-up the page sends on load. It loads the index of recorded lines into this
+// instance and answers 204 with nothing in it. No session needed; it reveals nothing.
+export async function GET(): Promise<Response> {
+  await voiceStore().has(keyFor(env.voiceId, env.voiceStudioModel, "warm")).catch(() => false);
+  return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+}
+
 export async function POST(req: Request): Promise<Response> {
   const t0 = Date.now();
   const admin = isAdmin(req);
