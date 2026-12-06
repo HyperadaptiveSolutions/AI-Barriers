@@ -22,10 +22,12 @@ Updated December 6, 2026. Supersedes the Brian decision recorded earlier on bran
 - On iPhone, the first tap unlocks the audio element.
 
 ## Speech input (mic)
-- **Typing only for the pilot.** Melissa skipped the decision on December 6. `use("dictation")` returns nothing, so the mic button stays hidden. J3 stays a todo.
-- To add a mic later, give `voice.js` a `dictation` capability using contracted transcription (for example ElevenLabs Scribe). No flow change is needed.
+- **Melissa, Dec 6: a mic button with local dictation.** `voice.js` gives the engine a `dictation` capability built on the browser's own speech recognition (Chrome, Edge, Safari). It asks for on-device recognition where the browser offers it. No audio reaches our server or ElevenLabs.
+- Tradeoff to know: where the browser cannot recognize on the device, Chrome sends the audio to Google and Safari to Apple for transcription. Firefox has no speech recognition, so it shows no mic.
+- The mic stops the voice before it listens. A refused microphone hides the button. Typing always works.
+- J3 drives the live page with a stand-in for the browser's recognizer, because CI has no microphone.
 
 ## Open, for Melissa's ear
-- Studio model: `eleven_v4` (current generation) or `eleven_v3`. Whichever she meant by "the more advanced version".
+- Studio model: `eleven_v4`, confirmed by Melissa on Dec 6.
 - Her clone on Flash v2.5 for the live lines, and whether to compare it with `eleven_v4_turbo`.
 - Voice settings (stability, similarity, style). The defaults are in use until she tunes them by ear.

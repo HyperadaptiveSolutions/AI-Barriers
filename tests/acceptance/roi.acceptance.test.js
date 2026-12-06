@@ -310,4 +310,18 @@ test('J2 "Voice off" stops speech at once and stays off for the run', { skip: vo
     assert.match(await p.locator('#voice').innerText(), /Voice off/, 'still off three screens later');
   } finally { await b.close(); }
 });
-test('J3 the mic turns speech into text in the answer box', { todo: 'waiting on Melissa: mic with ElevenLabs transcription, or typing only for the pilot' }, () => {});
+// Dec 6: Melissa chose the browser's own dictation. A real microphone cannot run in CI, so the browser's
+// speech recognition is replaced by a stand-in that 'hears' one sentence; everything after it is the live page.
+test('J3 the mic turns speech into text in the answer box', { skip: voiceLive }, async () => {
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 860 } });
+  try {
+    await p.addInitScript(() => { window.__voiceDry = true;
+      window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { setTimeout(() => { const r = [{ transcript: 'Security reviews every request' }]; r.isFinal = true; this.onresult({ resultIndex: 0, results: [r] }); }, 100); } stop() { setTimeout(() => this.onend && this.onend(), 10); } }; });
+    await p.goto(withQuery(pageUrl, 'invite=' + await freshCode())); await p.waitForTimeout(800);
+    for (let i = 0; i < 40 && !(await p.locator('#field').count() && await p.locator('#field').isVisible()); i++) { if (await p.locator('.pk').count() && await p.locator('.pk').first().isVisible()) await p.locator('.pk').first().click(); else await nextScreen(p); await p.waitForTimeout(400); }
+    assert.ok(await p.locator('#field').isVisible(), 'positive control: an answer box appeared');
+    assert.ok(await p.locator('#mic').isVisible(), 'the mic button shows where the browser can take dictation');
+    await p.click('#mic'); await p.waitForTimeout(400);
+    assert.equal(await p.inputValue('#field'), 'Security reviews every request');
+  } finally { await b.close(); }
+});

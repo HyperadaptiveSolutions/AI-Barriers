@@ -65,11 +65,10 @@ async function page({ tts = 'ok', init } = {}) {
 const speak = (p, t) => p.evaluate(t => window.claude.use('tts').then(x => x.speak(t)), t);
 const log = p => p.evaluate(() => window.__voiceLog.map(x => ({ ...x })));
 
-test('voice.js offers tts and nothing else, and speaks a line through /api/tts', async () => {
+test('voice.js offers tts, and speaks a line through /api/tts', async () => {
   const { b, p, calls, hasTts } = await page();
   try {
     assert.equal(await hasTts(), true);
-    assert.equal(await p.evaluate(() => window.claude.use('dictation')), null, 'no mic until Melissa decides (J3)');
     await speak(p, 'Welcome to the room.');
     for (let i = 0; i < 30 && !(await log(p))[0]?.playing; i++) await p.waitForTimeout(100);
     const [e] = await log(p);
@@ -105,6 +104,40 @@ test('dry mode logs lines without fetching audio (the recorder and the text-only
 test('a host that already provides window.claude (the E1 shim) is left alone', async () => {
   const { b, p, calls } = await page({ init: () => { window.claude = { use: () => Promise.resolve('host') }; } });
   try { assert.equal(await p.evaluate(() => window.claude.use('tts')), 'host'); assert.equal(await p.evaluate(() => window.__voiceLog), undefined); assert.deepEqual(calls, []); } finally { await b.close(); }
+});
+
+const FAKE_SR = () => {
+  window.__srStarts = 0;
+  window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.__srStarts++; window.__sr = this; } stop() { setTimeout(() => this.onend && this.onend(), 10); } };
+  window.__say = (t, final) => { const r = [{ transcript: t }]; r.isFinal = final; window.__sr.onresult({ resultIndex: 0, results: [r] }); };
+};
+test('the mic: browser dictation fills the answer through the engine\'s callbacks, and stops the voice first', async () => {
+  const { b, p } = await page({ init: FAKE_SR });
+  try {
+    const out = await p.evaluate(async () => {
+      const d = await window.claude.use('dictation'); const tts = await window.claude.use('tts'); const got = { partial: [], final: [], state: [] };
+      d.onPartial(e => got.partial.push(e.text)); d.onFinal(e => got.final.push(e.text)); d.onState(e => got.state.push(e.state + ':' + e.reason));
+      tts.speak('A long line.'); await d.start(); const playingAfterStart = window.__voiceAudioPlaying();
+      window.__say('we gave', false); window.__say('we gave everyone licenses', true);
+      const was = d.active(); await d.stop(); await new Promise(r => setTimeout(r, 50));
+      return { got, was, now: d.active(), starts: window.__srStarts, playingAfterStart };
+    });
+    assert.equal(out.starts, 1); assert.equal(out.was, true); assert.equal(out.now, false);
+    assert.deepEqual(out.got.final, [' we gave everyone licenses']); assert.equal(out.got.partial[0], 'we gave');
+    assert.deepEqual(out.got.state, ['listening:null', 'idle:ended']);
+    assert.equal(out.playingAfterStart, false, 'the voice stops when the mic opens');
+  } finally { await b.close(); }
+});
+test('no speech recognition in the browser (Firefox): no mic, typing only', async () => {
+  const { b, p } = await page({ init: () => { delete window.SpeechRecognition; delete window.webkitSpeechRecognition; window.SpeechRecognition = undefined; window.webkitSpeechRecognition = undefined; } });
+  try { assert.equal(await p.evaluate(() => window.claude.use('dictation')), null); assert.ok(await p.evaluate(() => window.claude.use('tts').then(t => !!t)), 'positive control: tts still offered'); } finally { await b.close(); }
+});
+test('the mic: a refused microphone reports not_granted, so the engine hides the button', async () => {
+  const { b, p } = await page({ init: FAKE_SR });
+  try {
+    const st = await p.evaluate(async () => { const d = await window.claude.use('dictation'); const s = []; d.onState(e => s.push(e.state + ':' + e.reason)); await d.start(); window.__sr.onerror({ error: 'not-allowed' }); return s; });
+    assert.deepEqual(st, ['listening:null', 'idle:not_granted']);
+  } finally { await b.close(); }
 });
 
 // ---------- the routes ----------

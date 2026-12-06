@@ -1,7 +1,8 @@
 /* Phase 5 voice (R7). Gives the engine the "tts" capability it already asks for
  * (window.claude.use("tts") -> { speak, stop, onState }). Remove this file and its
  * <script> line in src/app/layout.tsx and the app runs exactly as before, in text.
- * Every failure is silent: the line stays on screen as text.
+ * Every failure is silent: the line stays on screen as text. Also gives "dictation" (the mic) from the
+ * browser's own speech recognition, where the browser has it.
  * Test hooks: window.__voiceLog [{ text, at, playing, error }], window.__voiceAudioPlaying(). */
 (function () {
   if (window.claude) return; // a host, or the E1 test shim, already provides the capabilities
@@ -43,5 +44,42 @@
   }
   window.__voiceAudioPlaying = function () { return active && !el.paused && !el.ended; };
   var tts = { speak: speak, stop: stop, onState: function () {} };
-  window.claude = { use: function (n) { return Promise.resolve(n === "tts" ? tts : null); } };
+
+  // Speech input (Melissa, Dec 6): the mic uses the browser's own dictation. No audio reaches our server.
+  // Chrome on-device recognition is asked for where the browser offers it. Browsers without speech
+  // recognition (Firefox) get no mic; typing always works.
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var dictation = null;
+  if (SR) {
+    var rec = null, on = false, cb = { partial: function () {}, final: function () {}, state: function () {} };
+    var setState = function (state, reason) { on = state !== "idle"; cb.state({ state: state, reason: reason || null }); };
+    dictation = {
+      active: function () { return on; },
+      onPartial: function (f) { cb.partial = f; }, onFinal: function (f) { cb.final = f; }, onState: function (f) { cb.state = f; },
+      start: function () {
+        stop(); // never let the voice talk over the person
+        try {
+          rec = new SR(); rec.lang = "en-US"; rec.continuous = true; rec.interimResults = true;
+          if ("processLocally" in rec) rec.processLocally = true;
+          rec.onresult = function (ev) {
+            var interim = "";
+            for (var i = ev.resultIndex; i < ev.results.length; i++) {
+              var t = ev.results[i][0].transcript;
+              if (ev.results[i].isFinal) cb.final({ text: " " + t.trim() }); else interim += t;
+            }
+            cb.partial({ text: interim.trim() });
+          };
+          rec.onerror = function (ev) {
+            var e = ev && ev.error;
+            setState("idle", e === "not-allowed" || e === "service-not-allowed" ? "not_granted" : e === "audio-capture" || e === "language-not-supported" ? "unavailable" : "error");
+          };
+          rec.onend = function () { if (on) { cb.partial({ text: "" }); setState("idle", "ended"); } };
+          rec.start(); setState("listening");
+          return Promise.resolve();
+        } catch (e) { setState("idle", "unavailable"); return Promise.reject({ code: "unavailable" }); }
+      },
+      stop: function () { try { if (rec) rec.stop(); } catch (e) {} return Promise.resolve(); },
+    };
+  }
+  window.claude = { use: function (n) { return Promise.resolve(n === "tts" ? tts : n === "dictation" ? dictation : null); } };
 })();
