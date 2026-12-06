@@ -296,7 +296,7 @@ test('J1 every screen speaks within one second of appearing', { skip: voiceLive 
   const { b, p } = await voicePage();
   try {
     await p.waitForTimeout(1500);
-    for (let i = 0; i < 6; i++) { await nextScreen(p); await p.waitForTimeout(1500); }
+    for (let i = 0; i < 9; i++) { await nextScreen(p); await p.waitForTimeout(1500); } // nine moves: the opening is silent by design (no sound before a click), and the sorter can hold a screen
     const log = await vlog(p);
     assert.ok(log.length >= 6, 'positive control: at least six lines were spoken, got ' + log.length);
     for (const x of log) {
