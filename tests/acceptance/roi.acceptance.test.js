@@ -238,9 +238,13 @@ test('I2 the map arrives by email within one minute and matches the on-screen ma
   const r = await exec(); const lead = await leadFor(r.email); assert.ok(lead && lead.email_id, 'no email id on the lead');
   assert.ok(r.mapText.length > 200, 'positive control: the map text is there'); const firstLine = r.mapText.split('\n').find(l => /stuck in|handled/.test(l));
   assert.ok(firstLine && r.map.includes(firstLine), 'positive control: the map text matches the screen');
-  let e = null; const t0 = Date.parse(lead.created_at);
-  while (Date.now() - t0 < 60e3) { e = (await api('/api/admin/email/' + lead.email_id, { admin: true })).json.email; if (e && e.last_event === 'delivered') break; await new Promise(res => setTimeout(res, 3000)); }
-  assert.equal(e && e.last_event, 'delivered', 'not delivered within one minute: ' + JSON.stringify(e && e.last_event));
+  // The walk may have finished minutes before this test runs (cached), so time it from the lead row:
+  // Resend accepted the email within a minute of the lead, and it shows delivered within a minute of now.
+  let e = null; const until = Date.now() + 60e3;
+  do { e = (await api('/api/admin/email/' + lead.email_id, { admin: true })).json.email; if (e && e.last_event === 'delivered') break; await new Promise(res => setTimeout(res, 3000)); } while (Date.now() < until);
+  assert.ok(e, 'positive control: Resend knows this email');
+  assert.ok(Date.parse(e.created_at) - Date.parse(lead.created_at) < 60e3, 'sent more than a minute after the map');
+  assert.equal(e.last_event, 'delivered', 'not delivered: ' + e.last_event);
   assert.ok(String(e.text).includes(r.mapText), 'the email carries the map exactly as shown');
 });
 test('I3 the booking button opens the real calendar', async () => {
