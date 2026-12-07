@@ -860,14 +860,14 @@ const LD_HTML = `
       <label for="ld-code">Got an invite? Pop your code in here.</label>
       <div class="ld-row"><input id="ld-code" autocomplete="off" maxlength="6" placeholder="ABC234"><button class="ld-btn" type="submit">Let's go</button></div>
       <p class="ld-msg" id="ld-codemsg" role="status"></p>
-      <p class="ld-alt">Got a code from someone? It works whatever the counter says. No code? <a href="#ld-request">Request an invite</a></p>
+      <p class="ld-alt">Got a code from a colleague or partner? It still works after the 25 are gone. No code? <a href="#ld-request">Request an invite</a></p>
     </form>
   </div>
   <div>
     <article class="ld-map" aria-label="Sample map">
       <div class="ld-mh"><img src="/img/logo.png" alt="Hyperadaptive Solutions"><span>Finding the ROI in AI</span></div>
       <div class="ld-mb">
-        <div><h3>Your map</h3><p class="ld-idea">The idea: AI drafts the first pass of every business unit's monthly variance notes.</p></div>
+        <div><h3>Your map</h3><p class="ld-idea">The idea: AI drafts each business unit's monthly note on why the numbers came in over or under budget.</p></div>
         <div>
           <p class="ld-k">What's holding up your return</p>
           <div class="ld-tiles" aria-label="Five barriers, names hidden">
@@ -877,7 +877,7 @@ const LD_HTML = `
         </div>
         <div class="ld-start"><p>Where to start: name an AI Lead in each finance team and protect a few hours of their week, so the people who know the numbers build this with the rest of the team.</p></div>
         <div class="ld-cost"><b>What it's costing you</b><span>Two analysts use it well. Everyone else has a license and still drafts by hand, so the time savings never show up.</span></div>
-        <p class="ld-board">For the board: <span>"Three barriers are holding up our return. We know which one we fix first."</span></p>
+        <p class="ld-board">For the board: <span>"We know why our AI return is stalled. I'm naming an AI Lead in each finance team this month, and you'll see the time we get back at our Q2 meeting."</span></p>
       </div>
     </article>
     <p class="ld-cap">A sample. Yours is built from your own answers.</p>
@@ -894,7 +894,7 @@ const LD_HTML = `
   <ul class="ld-dates"><li><b>Dec 18</b>Last day to grab one of the 25</li><li><b>Jan 9</b>Run your 12 minutes by then</li><li><b>Jan 23</b>Last debriefs</li></ul>
 </div></div>
 <div class="ld-sec" id="ld-request"><div class="ld-two ld-req">
-  <div><h2 id="ld-reqtitle">Request an invite</h2><p id="ld-reqlede">We're choosy about who gets one, so tell us a little about you and your AI work. I read every request myself and try to get back to you within 24 hours.</p></div>
+  <div><h2 id="ld-reqtitle">Request an invite</h2><p id="ld-reqlede">We're keeping this first group small so every debrief gets real time with me or Liza. Tell us a little about you and your AI work. I read every request myself and try to get back to you within 24 hours.</p></div>
   <form id="ld-ask" novalidate>
     <div class="ld-row"><label style="flex:1 1 150px">First name<input name="first" autocomplete="given-name" required></label><label style="flex:1 1 150px">Last name<input name="last" autocomplete="family-name" required></label></div>
     <label>Work email<input name="email" type="email" autocomplete="email" required></label>
@@ -944,7 +944,10 @@ async function waitlist(refused) {
   let left = null, open = true;
   try { const j = await (await fetch("/api/invites-left")).json(); if (typeof j.left === "number") left = j.left; if (j.open === false) open = false; } catch (e) {}
   if (open && left !== 0) {
-    if (left !== null) { $("ld-left").textContent = String(left); $("ld-counttext").innerHTML = "of 25 invites left.<br>Closes Fri, Dec 18."; }
+    // Focus groups (Dec 7): "25 of 25 left" read as nobody wanting one. Until the first few go out,
+    // say "25 invites" with the date; the count shows from 21 left on. Still only real numbers.
+    if (left !== null && left <= 21) { $("ld-left").textContent = String(left); $("ld-counttext").innerHTML = "of 25 invites left.<br>Closes Fri, Dec 18."; }
+    else if (left !== null) { $("ld-counttext").innerHTML = "25 invites in this group.<br>Closes Fri, Dec 18."; }
     return;
   }
   const gone = left === 0;

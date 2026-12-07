@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test \"tests/rules/*.test.js\"",
     "test:rules": "node --test \"tests/rules/*.test.js\"",
-    "test:acceptance": "node --test --test-timeout=180000 tests/acceptance/roi.acceptance.test.js",
+    "test:acceptance": "node --test tests/acceptance/roi.acceptance.test.js",
     "test:golden": "node --test tests/golden/golden.test.js",
     "batch": "node scripts/issue-batch.mjs"
   },
