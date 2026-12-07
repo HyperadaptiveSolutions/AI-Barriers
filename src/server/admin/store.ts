@@ -34,7 +34,7 @@ function supabaseAccounts(): AccountStore {
       fail(error);
     },
     async insertReset(row) {
-      const { error } = await db().from("admin_resets").insert(row);
+      const { error } = await db().from("admin_links").insert(row);
       fail(error);
     },
     async useReset(hash, pwHash, at) {
