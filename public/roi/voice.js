@@ -17,8 +17,23 @@
   var seq = 0, ctrl = null, url = null, active = false;
   // iOS only lets a page play audio from an element first played inside a tap. Unlock it on the first one.
   var SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+  // Carol (Dec 7): the first letter or two of a line got cut off. Speakers and headphones go to sleep
+  // between lines and miss the start while they wake. A silent tone kept running from the first tap
+  // holds the audio output open, so every line starts clean. A failure changes nothing.
+  var keep = null;
+  function keepAwake() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC || keep) return;
+      keep = new AC();
+      var g = keep.createGain(); g.gain.value = 0.0001; g.connect(keep.destination);
+      var o = keep.createOscillator(); o.frequency.value = 20; o.connect(g); o.start();
+      window.__voiceKeepAwake = function () { return keep && keep.state; };
+    } catch (e) { keep = null; }
+  }
   function unlock() {
     removeEventListener("pointerdown", unlock, true); removeEventListener("keydown", unlock, true);
+    keepAwake();
     if (!active) { el.src = SILENT; var p = el.play(); if (p) p.catch(function () {}); }
   }
   addEventListener("pointerdown", unlock, true); addEventListener("keydown", unlock, true);

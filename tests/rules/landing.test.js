@@ -90,6 +90,13 @@ test('LP6 the counter shows what the server says is left', async () => {
   assert.match(await p.locator('#ld-count').innerText(), /of 25 invites left/);
   await p.close();
 });
+test('LP6b with fewer than four invites out, the counter says "25 invites" and the date, with no count', async () => {
+  const { p } = await open('', { left: { left: 25 } });
+  assert.equal((await p.locator('#ld-left').innerText()).trim(), '');
+  assert.match(await p.locator('#ld-count').innerText(), /25 invites in this group/);
+  assert.match(await p.locator('#ld-count').innerText(), /Dec 18/);
+  await p.close();
+});
 test('LP7 the counter hides its number when the server has no count', async () => {
   const { p } = await open('', { left: { left: null } });
   assert.equal((await p.locator('#ld-left').innerText()).trim(), '');
