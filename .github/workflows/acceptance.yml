@@ -67,6 +67,8 @@ jobs:
           ROI_ADMIN_SECRET: ${{ secrets.ADMIN_SECRET }}
       - name: Acceptance suite against the deploy
         if: always()
+        # A hang fails this step and keeps its log, instead of the whole job timing out with no log.
+        timeout-minutes: 12
         run: bash .github/scripts/run.sh acceptance npm run test:acceptance
         env:
           ROI_URL: ${{ steps.target.outputs.url }}/?x-vercel-protection-bypass=${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}&x-vercel-set-bypass-cookie=true

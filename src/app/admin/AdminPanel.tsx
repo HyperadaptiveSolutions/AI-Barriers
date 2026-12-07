@@ -6,7 +6,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toCsv } from "@/admin/csv.mjs";
 
 type Who = { first_name: string; email: string } | null;
-type Code = { code: string; issued_at: string; expires_at: string; note: string | null; dev: boolean; status: "used" | "unused" | "expired"; spent_at: string | null; used_by: Who; from: Who; partner: string | null; hop: number | null; session: string | null; issued_by: string | null };
+type Code = { code: string; issued_at: string; expires_at: string; note: string | null; dev: boolean; status: "used" | "unused" | "expired"; spent_at: string | null; used_by: Who; from: Who; partner: string | null; hop: number | null; session: string | null; issued_by: string | null; first25?: boolean };
+type Req = { created_at: string; email: string; first_name: string | null; last_name: string | null; role: string | null; leads_ai: string | null; roi_owner: string | null; why: string | null; via: string | null };
 type AdminRow = { id: string; email: string; name: string | null; created_at: string; has_password: boolean; owner: boolean };
 type Partner = { slug: string; name: string; created_at: string };
 type Lead = { created_at: string; first_name: string; last_name: string; org: string; email: string; barriers: string[]; start_with: string; first_move: string; partner: string | null; invited_by: Who; code: string | null; email_status: string };
@@ -30,20 +31,21 @@ function download(name: string, text: string) {
 }
 const linkOf = (code: string) => (typeof location === "undefined" ? "" : location.origin + "/?invite=" + code);
 
-const TABS = { codes: "Codes", partners: "Partners", leads: "Leads", admins: "Admins" } as const;
+const TABS = { codes: "Codes", requests: "Invite requests", partners: "Partners", leads: "Leads", admins: "Admins" } as const;
 
 export default function AdminPanel() {
   const [state, setState] = useState<"checking" | "out" | "in">("checking");
-  const [tab, setTab] = useState<"codes" | "partners" | "leads" | "admins">("codes");
+  const [tab, setTab] = useState<keyof typeof TABS>("codes");
   const [codes, setCodes] = useState<Code[]>([]);
   const [partners, setPartners] = useState<Partner[]>([]);
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [requests, setRequests] = useState<Req[]>([]);
   const [hideTest, setHideTest] = useState(true);
 
   const load = useCallback(async () => {
-    const [c, l] = await Promise.all([call("/api/admin/codes"), call("/api/admin/leads")]);
+    const [c, l, q] = await Promise.all([call("/api/admin/codes"), call("/api/admin/leads"), call("/api/admin/requests")]);
     if (c.status === 403 || l.status === 403) { setState("out"); return; }
-    setCodes(c.j.codes || []); setPartners(c.j.partners || []); setLeads(l.j.leads || []); setState("in");
+    setCodes(c.j.codes || []); setPartners(c.j.partners || []); setLeads(l.j.leads || []); setRequests(q.j.requests || []); setState("in");
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -54,7 +56,7 @@ export default function AdminPanel() {
       <header className="adm-top">
         <h1>Admin</h1>
         <nav role="tablist">
-          {(["codes", "partners", "leads", "admins"] as const).map((t) => (
+          {(Object.keys(TABS) as (keyof typeof TABS)[]).map((t) => (
             <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{TABS[t]}</button>
           ))}
         </nav>
@@ -62,6 +64,7 @@ export default function AdminPanel() {
         <button className="link" onClick={async () => { await call("/api/admin/logout", { method: "POST", json: {} }); setState("out"); }}>Sign out</button>
       </header>
       {tab === "codes" && <Codes codes={hideTest ? codes.filter((c) => !testCode(c)) : codes} reload={load} />}
+      {tab === "requests" && <Requests requests={hideTest ? requests.filter((r) => !isTestEmail(r.email)) : requests} />}
       {tab === "partners" && <Partners partners={hideTest ? partners.filter((p) => !isTestPartner(p.slug)) : partners} codes={codes} reload={load} />}
       {tab === "leads" && <Leads leads={hideTest ? leads.filter((l) => !testLead(l)) : leads} />}
       {tab === "admins" && <Admins onOut={() => setState("out")} />}
@@ -126,10 +129,13 @@ function Issued({ codes, note }: { codes: string[]; note: string }) {
 
 function Codes({ codes, reload }: { codes: Code[]; reload: () => void }) {
   const [count, setCount] = useState(5), [note, setNote] = useState(""), [err, setErr] = useState("");
+  const [first25, setFirst25] = useState(false);
   const [issued, setIssued] = useState<{ codes: string[]; note: string } | null>(null);
+  const [left, setLeft] = useState<number | null>(null);
+  useEffect(() => { fetch("/api/invites-left", { cache: "no-store" }).then((r) => r.json()).then((j) => setLeft(typeof j.left === "number" ? j.left : null)).catch(() => {}); }, [codes]);
   const issue = async (e: React.FormEvent) => {
     e.preventDefault(); setErr("");
-    const r = await call("/api/admin/invites", { method: "POST", json: { count, note } });
+    const r = await call("/api/admin/invites", { method: "POST", json: { count, note, first25 } });
     if (r.status !== 200) { setErr("Couldn't issue codes. Try a number from 1 to 50."); return; }
     setIssued({ codes: r.j.codes, note: note.trim() }); setNote(""); reload();
   };
@@ -140,8 +146,10 @@ function Codes({ codes, reload }: { codes: Code[]; reload: () => void }) {
         <div className="row">
           <label>How many <input id="adm-count" type="number" min={1} max={50} value={count} onChange={(e) => setCount(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} /></label>
           <label className="grow">Note (only you see it) <input id="adm-note" type="text" maxLength={80} placeholder="Board dinner Jan 8" value={note} onChange={(e) => setNote(e.target.value)} /></label>
+          <label className="check"><input id="adm-first25" type="checkbox" checked={first25} onChange={(e) => setFirst25(e.target.checked)} /> First 25 (counts on the landing page)</label>
           <button className="primary" type="submit">Issue</button>
         </div>
+        {left !== null && <p className="muted">{left} of 25 first-group invites left on the landing page.</p>}
         <p className="err" role="alert">{err}</p>
       </form>
       {issued && <Issued codes={issued.codes} note={issued.note} />}
@@ -151,7 +159,7 @@ function Codes({ codes, reload }: { codes: Code[]; reload: () => void }) {
         head={["Code", "Status", "Issued", "Note", "From", "Issued by", "Used by", "Partner"]}
         rows={codes.map((c) => [
           <code key="c">{c.code}</code>, <span key="s" className={"pill " + c.status}>{c.status === "used" ? "Used" : c.status === "expired" ? "Expired" : "Unused"}</span>,
-          day(c.issued_at), c.note || "", c.from ? `${c.from.first_name} (${c.from.email})` : "Admin", c.from ? "" : c.issued_by || "Admin secret",
+          day(c.issued_at), (c.first25 ? "First 25. " : "") + (c.note || ""), c.from ? `${c.from.first_name} (${c.from.email})` : "Admin", c.from ? "" : c.issued_by || "Admin secret",
           c.used_by ? `${c.used_by.first_name} (${c.used_by.email}), ${day(c.spent_at)}` : "", c.partner ? `${c.partner}${c.session ? ", " + c.session : ""}${c.hop ? " (their invite)" : ""}` : "",
         ])}
         csv={() => download("all-codes.csv", toCsv(["code", "status", "issued", "expires", "note", "from", "issued by", "used by", "used on", "partner", "session", "hop"], codes.map((c) => [c.code, c.status, c.issued_at, c.expires_at, c.note, c.from?.email, c.from ? null : c.issued_by, c.used_by?.email, c.spent_at, c.partner, c.session, c.hop])))}
@@ -199,6 +207,22 @@ function Partners({ partners, codes, reload }: { partners: Partner[]; codes: Cod
       </div>
       {issued && <Issued codes={issued.codes} note={issued.note} />}
       <Table id="adm-partners" empty="No partners yet." head={["Partner", "Short name", "Added", "Runs finished on their codes"]} rows={partners.map((p) => [p.name, p.slug, day(p.created_at), String(used(p.slug))])} />
+    </section>
+  );
+}
+
+function Requests({ requests }: { requests: Req[] }) {
+  const name = (r: Req) => [r.first_name, r.last_name].filter(Boolean).join(" ");
+  return (
+    <section>
+      <p className="muted">Requests from the landing page. To say yes, issue a First 25 code on the Codes tab and send it.</p>
+      <Table
+        id="adm-requests"
+        empty="No requests yet."
+        head={["Date", "Name", "Email", "Role", "Leading AI", "On the hook for return", "Why", "Who sent them"]}
+        rows={requests.map((r) => [day(r.created_at), name(r), r.email, r.role || "", r.leads_ai || "", r.roi_owner || "", r.why || "", r.via || ""])}
+        csv={() => download("invite-requests.csv", toCsv(["date", "first name", "last name", "email", "role", "leading ai", "roi owner", "why", "who sent them"], requests.map((r) => [r.created_at, r.first_name, r.last_name, r.email, r.role, r.leads_ai, r.roi_owner, r.why, r.via])))}
+      />
     </section>
   );
 }

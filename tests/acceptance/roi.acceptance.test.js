@@ -188,11 +188,14 @@ test('H2 a code is spent after one completed run', { skip: live }, async () => {
   const again = await api('/api/invite/redeem', { body: person('Dana'), cookie: s.cookie }); assert.equal(again.json.ok, false); assert.equal(again.json.reason, 'spent');
   const restart = await api('/api/invite/start', { body: { code } }); assert.equal(restart.json.ok, false); assert.equal(restart.json.reason, 'spent');
 });
+// Changed on Melissa's instruction (Dec 7): first-group codes last until January 9, so a code expires
+// 14 days after issue or at the end of January 9, 2027 (Mountain time), whichever is later.
+const expiryFor = (issued) => Math.max(Date.parse(issued) + 14 * 864e5, Date.parse('2027-01-10T07:00:00.000Z'));
 test('H3 finishing the map issues exactly two new invite codes, tied to the person who finished', { skip: live }, async () => {
   const r = await apiRun(await freshCode()); assert.equal(r.json.ok, true); assert.equal(r.json.codes.length, 2);
   const owned = (await api('/api/admin/invites?owner=' + r.json.personId, { admin: true })).json.invites;
   assert.equal(owned.length, 2); assert.deepEqual(owned.map(i => i.code).sort(), [...r.json.codes].sort());
-  for (const i of owned) { assert.equal(i.spent_at, null); assert.equal(Date.parse(i.expires_at) - Date.parse(i.issued_at), 14 * 864e5); }
+  for (const i of owned) { assert.equal(i.spent_at, null); assert.equal(Date.parse(i.expires_at), expiryFor(i.issued_at)); }
 });
 // H4 changed on Melissa's instruction (Dec 6): "remove the invite two people on the map". Invites go out from the email screen (K3).
 test('H4 the map no longer shows the invite panel; invites go out from the email screen', async () => {
@@ -211,10 +214,18 @@ test('H6 every run records who invited whom', { skip: live }, async () => {
   assert.equal(pa.invited_by, null); assert.equal(pb.invited_by, a.json.personId); assert.equal(pb.invite_code, a.json.codes[0]);
 });
 // Melissa, Dec 6 (decision card): H7 makes back-dated codes, which production refuses by design, so it runs on previews only.
-test('H7 an invite expires 14 days after it is issued', { skip: live || (process.env.ROI_PRODUCTION === '1' ? 'back-dating is off in production; runs on every preview' : false) }, async () => {
+// H7 changed on Melissa's instruction (Dec 7): first-group codes last until the end of January 9, 2027 (Mountain),
+// so no code can expire on a live deploy before then. Until that date H7 checks the floor holds; after it, the 14 days.
+test('H7 an invite expires 14 days after it is issued, and never before the end of January 9, 2027', { skip: live || (process.env.ROI_PRODUCTION === '1' ? 'back-dating is off in production; runs on every preview' : false) }, async () => {
   const fresh = await freshCode(Date.now() - 13 * 864e5); assert.equal((await api('/api/invite/start', { body: { code: fresh } })).json.ok, true, 'positive control: 13 days old still works');
   const old = await freshCode(Date.now() - 15 * 864e5);
-  const r = await api('/api/invite/start', { body: { code: old } }); assert.equal(r.json.ok, false); assert.equal(r.json.reason, 'expired');
+  const r = await api('/api/invite/start', { body: { code: old } });
+  if (Date.now() < Date.parse('2027-01-10T07:00:00.000Z')) {
+    assert.equal(r.json.ok, true, '15 days old still works until the end of January 9');
+    assert.equal(Date.parse((await inviteRow(old)).expires_at), Date.parse('2027-01-10T07:00:00.000Z'));
+    return;
+  }
+  assert.equal(r.json.ok, false); assert.equal(r.json.reason, 'expired');
   const p = await browser.newPage({ viewport: { width: 1280, height: 860 } }); await p.goto(withQuery(pageUrl, 'invite=' + old)); await p.waitForTimeout(1500);
   const w = await waitlistShown(p); await p.close(); assert.ok(w, 'the screen shows the waitlist for an expired code');
 });
@@ -255,7 +266,7 @@ test('H9 batch issue creates exactly N unspent codes tagged with the partner and
     assert.match(c, /^[ACDEFGHJKLMNPQRTUVWXYZ234679]{6}$/);
     const i = await inviteRow(c); assert.ok(i, 'positive control: the code is stored');
     assert.equal(i.source_partner, pt.slug); assert.equal(i.partner_hop, 0); assert.equal(i.session_label, pt.session);
-    assert.equal(i.spent_at, null); assert.equal(i.owner, null); assert.equal(Date.parse(i.expires_at) - Date.parse(i.issued_at), 14 * 864e5);
+    assert.equal(i.spent_at, null); assert.equal(i.owner, null); assert.equal(Date.parse(i.expires_at), expiryFor(i.issued_at));
   }
 });
 test('H10 batch issue is refused without the admin credential, for an unknown partner, and for a count outside 1 to 12', { skip: live }, async () => {

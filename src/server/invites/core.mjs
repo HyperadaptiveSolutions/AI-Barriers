@@ -8,8 +8,12 @@ export const NEW_CODES_PER_RUN = 2;
 const DAY = 24 * 60 * 60 * 1000;
 const EMAIL = /^\S+@\S+\.\S+$/;
 
+/** First group (Melissa, Dec 7): every code issued before then works through the end of
+ * January 9, 2027, Mountain time. After that, the plain 14 days. Whichever is later. */
+export const FIRST_GROUP_FLOOR = "2027-01-10T07:00:00.000Z";
 export function expiresAt(issuedAt) {
-  return new Date(new Date(issuedAt).getTime() + TTL_DAYS * DAY).toISOString();
+  const t = new Date(issuedAt).getTime() + TTL_DAYS * DAY;
+  return new Date(Math.max(t, Date.parse(FIRST_GROUP_FLOOR))).toISOString();
 }
 
 const ORDINARY = Object.freeze({ source_partner: null, partner_hop: null, session_label: null });
@@ -118,11 +122,25 @@ export async function setShowName(store, personId, show) {
   return done ? { ok: true } : { ok: false, reason: "unknown" };
 }
 
-export async function joinWaitlist(store, email, now = Date.now()) {
-  const mail = typeof email === "string" ? email.trim().slice(0, 200) : "";
+const field = (v, max) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+/** Request an invite (landing page, Dec 7). Takes the form's answers, or a bare email from an old client. */
+export async function joinWaitlist(store, input, now = Date.now()) {
+  const f = typeof input === "string" ? { email: input } : input && typeof input === "object" ? input : {};
+  const mail = typeof f.email === "string" ? f.email.trim().slice(0, 200) : "";
   if (!EMAIL.test(mail)) return { ok: false, reason: "email" };
-  await store.addWaitlist({ email: mail, created_at: new Date(now).toISOString() });
-  return { ok: true };
+  const row = {
+    email: mail, created_at: new Date(now).toISOString(),
+    first_name: field(f.first, 60), last_name: field(f.last, 60), role: field(f.role, 80),
+    leads_ai: field(f.leads, 80), roi_owner: field(f.roi, 80), why: field(f.why, 500), via: field(f.via, 120)
+  };
+  await store.addWaitlist(row);
+  return { ok: true, row };
+}
+
+/** The first group's size (Melissa, Dec 7). Only codes tagged first25 when issued count. */
+export const FIRST_GROUP_SIZE = 25;
+export async function invitesLeft(store) {
+  return Math.max(0, FIRST_GROUP_SIZE - (await store.countFirst25()));
 }
 
 /** Melissa's first batch: codes with no owner. issuedAt lets a test make an old code. */
@@ -135,13 +153,14 @@ export function cleanNote(v) {
 }
 // issuedBy: the admin's email when issued from the panel (Dec 7); null from a script or ADMIN_SECRET.
 const byOf = (v) => (typeof v === "string" && v.trim() ? v.trim().toLowerCase().slice(0, 200) : null);
-export async function issueCodes(store, count, now = Date.now(), rand, note = null, issuedBy = null) {
+export async function issueCodes(store, count, now = Date.now(), rand, note = null, issuedBy = null, opts = {}) {
+  const f25 = opts && opts.first25 === true;
   const n = Number.isInteger(count) && count >= 1 && count <= 200 ? count : 0;
   if (!n) return { ok: false, reason: "count" };
   const nt = cleanNote(note);
   for (let attempt = 0; attempt < 3; attempt++) {
     const by = byOf(issuedBy);
-    const invites = freshInvites(null, now, n, rand).map((i) => ({ ...i, ...(nt ? { note: nt } : {}), ...(by ? { issued_by: by } : {}) }));
+    const invites = freshInvites(null, now, n, rand).map((i) => ({ ...i, ...(nt ? { note: nt } : {}), ...(by ? { issued_by: by } : {}), ...(f25 ? { first25: true } : {}) }));
     if ((await store.insertInvites(invites)) === "ok") return { ok: true, codes: invites.map((i) => i.code) };
   }
   return { ok: false, reason: "busy" };
