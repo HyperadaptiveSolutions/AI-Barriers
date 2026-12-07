@@ -2,6 +2,11 @@
 
 Read this at the start of every session. Update it before you finish.
 
+## December 7, 2026: production on map.hyperadaptive.solutions (Melissa's pick)
+- Domain added to Vercel; CNAME map -> b36295c17a4a5997.vercel-dns-016.com at GoDaddy (Melissa). Vercel Authentication = all_except_custom_domains: only the custom domain is public; previews and *.vercel.app stay behind Vercel sign-in. The invite gate is the lock.
+- App links use the request origin, so invites, map email, reset and admin-invite links follow the domain. scripts/issue-batch.mjs default ROI_BASE now the new domain.
+- Before the first real invites: pre-pilot wipe (test codes, leads, ci partners, test admins) and drop the empty admin_password/admin_resets tables.
+
 ## December 7, 2026: own admin logins (branch claude/project-thread-1itj41; Melissa chose "Own logins, managed in the panel")
 - Several admins, each with their own email and password (table admins; admin_resets now per admin with purpose reset|invite). Migration 20261207000002_admins.sql drops the empty single-row admin_password and adds invites.issued_by.
 - ADMIN_EMAIL = owner address(es), comma-separated allowed. An owner's account is created at their first "Forgot password?". Owners can't be removed in the panel; nobody removes themselves or the last admin.

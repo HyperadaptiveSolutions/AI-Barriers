@@ -1,12 +1,12 @@
 // Partner batches (R5 addition, Dec 6). Calls the admin routes on the live site; holds no logic of its own.
 //   npm run batch -- <partner-slug> "<session label>" <count 1-12>
 //   npm run batch -- --add-partner <partner-slug> "<Partner name>"
-// Reads from .env.local (never committed): ADMIN_SECRET, and ROI_BASE (default https://ai-barriers.vercel.app).
+// Reads from .env.local (never committed): ADMIN_SECRET, and ROI_BASE (default https://map.hyperadaptive.solutions).
 // While Vercel Authentication is on, also VERCEL_BYPASS (Vercel > Settings > Deployment Protection > Protection Bypass for Automation).
 import { config } from "dotenv";
 config({ path: ".env.local", quiet: true });
 
-const base = (process.env.ROI_BASE || "https://ai-barriers.vercel.app").replace(/\/$/, "");
+const base = (process.env.ROI_BASE || "https://map.hyperadaptive.solutions").replace(/\/$/, "");
 const secret = process.env.ADMIN_SECRET;
 if (!secret) { console.error("ADMIN_SECRET is not set. Add it to .env.local."); process.exit(1); }
 const headers = { "content-type": "application/json", "x-admin-secret": secret };
