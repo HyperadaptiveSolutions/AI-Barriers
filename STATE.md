@@ -7,7 +7,7 @@ Read this at the start of every session. Update it before you finish.
 - Code expiry (R5, changed on Melissa's instruction Dec 7): the later of 14 days and end of January 9, 2027 Mountain (2027-01-10T07:00Z). Acceptance H3 and H9 updated to that rule; rules tests use T0 after the floor, so unchanged.
 - Request form: waitlist rows now hold first_name, last_name, role, leads_ai, roi_owner, why, via. POST /api/waitlist still accepts the old {email} body. Each request emails the ADMIN_EMAIL owners (best effort, reply-to the requester).
 - Counter: GET /api/invites-left = 25 minus codes tagged first25 at issue ({left, open}; open false after Dec 18 Mountain; {left:null} on error and the number hides). Admin Codes tab has a "First 25" tick box (off by default) and shows how many are left; new Invite requests tab (GET /api/admin/requests).
-- Migration 20261207000003_landing.sql (waitlist columns, invites.first25) NOT applied. Must be applied before merge, or the counter shows no number and requests save email only (the store falls back).
+- Migrations 20261207000003_landing.sql (waitlist columns, invites.first25) and 20261207000004_expiry_floor.sql (the invites expiry check now allows the Jan 9 floor; the old one forced exactly 14 days and made every issue 500) APPLIED Dec 7 on her "Can we deploy?".
 - Tests LP1 to LP12 in tests/rules/landing.test.js. Rules suite 130/131; the one failure is the pre-existing required-env "live list" test, which fails the same way on main in this container.
 - Not done: voice does not speak the landing page; tests LP6 to LP8 mock the counter route, so they don't depend on the date.
 
