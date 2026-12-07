@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 // GET /api/admin/codes: the newest 500 codes for the admin panel, with the people they name.
 export async function GET(req: Request): Promise<Response> {
-  if (!isAdmin(req)) return json({ error: "forbidden" }, 403);
+  if (!(await isAdmin(req))) return json({ error: "forbidden" }, 403);
   const s = store();
   const [codes, partners] = await Promise.all([s.listRecent(500), s.listPartners()]);
   const ids = [...new Set(codes.flatMap((c) => [c.owner, c.spent_by]).filter((x): x is string => !!x))];

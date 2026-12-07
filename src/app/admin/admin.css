@@ -38,3 +38,5 @@ body { margin: 0; }
 .adm .signin { width: min(380px, 100%); display: flex; flex-direction: column; gap: 8px; }
 .adm .signin h1 { color: #2A1170; margin-bottom: 8px; }
 .adm .signin label { font-size: .9rem; font-weight: 600; color: #4A4360; }
+.adm .txtlink { border: 0; background: none; padding: 4px 0; color: #4A2BD6; text-decoration: underline; align-self: flex-start; font-size: .9rem; }
+.adm .btnlink { display: inline-block; text-align: center; padding: 10px 16px; border-radius: 10px; background: #4A2BD6; color: #fff; font-weight: 700; text-decoration: none; }

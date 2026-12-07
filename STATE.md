@@ -2,6 +2,12 @@
 
 Read this at the start of every session. Update it before you finish.
 
+## December 7, 2026: admin password reset (branch claude/project-thread-1itj41)
+- Melissa's own admin password (scrypt hash in admin_password, one row) set through "Forgot password?": POST /api/admin/forgot emails a one-time link to ADMIN_EMAIL only (3 an hour); /admin/reset sets the password (12+ characters, typed twice). Links: SHA-256 of a random token in admin_resets, 30 minutes, one use (use_admin_reset). Migration 20261207000001_admin_password.sql APPLIED.
+- Setting a password raises its version; the admin cookie carries the version, so every older session ends. isAdmin is now async (reads the version).
+- ADMIN_SECRET still signs in (scripts, CI). ADMIN_EMAIL is not build-required: without it, Forgot sends nothing.
+- Tests M1 to M5 (tests/rules/admin-reset.test.js; M5 also in acceptance, which never clicks Forgot so CI never emails Melissa).
+
 ## December 6, 2026 (night): admin panel (branch claude/project-thread-1itj41)
 - /admin: sign in with ADMIN_SECRET (POST /api/admin/login), 8-hour httpOnly SameSite=Strict cookie signed with SESSION_SECRET + ADMIN_SECRET; 5 wrong tries in 15 minutes lock that visitor (rate_events bucket admin-login). isAdmin accepts the header or the cookie.
 - Codes tab: issue 1 to 50 with a note (new column invites.note, migration 20261206000005_invite_note.sql APPLIED to Supabase), copy links, CSV; list of the newest 500 codes with status, note, from, used by, partner (GET /api/admin/codes).

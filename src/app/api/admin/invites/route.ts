@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 // Melissa's first batch, and the tests. Needs the x-admin-secret header.
 export async function POST(req: Request) {
-  if (!isAdmin(req)) return json({ error: "forbidden" }, 403);
+  if (!(await isAdmin(req))) return json({ error: "forbidden" }, 403);
   const b = await body(req);
   let now = Date.now();
   if (b?.issuedAt !== undefined) {
@@ -20,7 +20,7 @@ export async function POST(req: Request) {
 }
 
 export async function GET(req: Request) {
-  if (!isAdmin(req)) return json({ error: "forbidden" }, 403);
+  if (!(await isAdmin(req))) return json({ error: "forbidden" }, 403);
   const q = new URL(req.url).searchParams;
   const code = q.get("code");
   if (code !== null) {

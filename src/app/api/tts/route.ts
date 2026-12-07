@@ -22,7 +22,7 @@ export async function GET(): Promise<Response> {
 
 export async function POST(req: Request): Promise<Response> {
   const t0 = Date.now();
-  const admin = isAdmin(req);
+  const admin = await isAdmin(req);
   const s = admin ? null : readSession(req);
   if (!admin && !s) return json({ error: "no_session" }, 401);
   const text = cleanText((await body(req))?.text);

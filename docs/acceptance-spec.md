@@ -92,6 +92,13 @@ Admin panel (Dec 6, 2026):
 - L5 The admin secret never reaches the browser; the sign-in cookie is httpOnly; signing out locks the page.
 - L6 Five wrong passwords in 15 minutes lock that visitor out (rules test).
 
+Admin password reset (Dec 7, 2026):
+- M1 The reset email goes only to the admin address, with one link that lasts 30 minutes; at most three an hour.
+- M2 A link works once and dies after 30 minutes; a made-up link is refused.
+- M3 The password is at least 12 characters, typed twice, stored hashed.
+- M4 The new password signs in, ADMIN_SECRET still does, and every older session ends.
+- M5 The reset page shows why a link is refused; the sign-in offers "Forgot password?".
+
 ## Open decisions that change the tests
 - Voice provider for the live site.
 - Map before or after the email ask.

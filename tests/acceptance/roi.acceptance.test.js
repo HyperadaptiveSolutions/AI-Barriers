@@ -591,3 +591,16 @@ test('L5 the admin secret never reaches the browser, and the sign-in cookie is h
     assert.equal(await p.evaluate(() => fetch('/api/admin/codes').then((r) => r.status)), 403, 'signed out means locked');
   } finally { await b.close(); }
 });
+test('M5 the reset page shows why a link is refused, and the sign-in offers "Forgot password?"', { skip: adminLive }, async () => {
+  const b = await chromium.launch(); const p = await b.newPage();
+  try {
+    const u = new URL(pageUrl); u.pathname = '/admin/reset'; u.searchParams.set('token', 'A'.repeat(43));
+    await p.goto(u.toString()); await p.waitForSelector('#adm-new1');
+    await p.fill('#adm-new1', 'correct horse battery'); await p.fill('#adm-new2', 'correct horse battery'); await p.click('form.signin button[type=submit]');
+    await p.waitForFunction(() => (document.querySelector('.signin .err') || {}).textContent, null, { timeout: 15000 });
+    assert.match(await p.locator('.signin .err').innerText(), /isn't valid/);
+    assert.equal(await p.locator('#adm-reset-done').count(), 0, 'no success for a made-up link');
+    await p.goto(adminUrl()); await p.waitForSelector('#adm-pw');
+    assert.ok(await p.locator('#adm-forgot').isVisible(), 'Forgot password? is offered'); // not clicked here: it would email Melissa on every test run
+  } finally { await b.close(); }
+});

@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 // Partner attribution (R5 addition, Dec 6): a batch of invite codes for one partner session.
 // Admin only. Body: { partner, session, count } with count 1 to 12. Returns the codes and their links.
 export async function POST(req: Request) {
-  if (!isAdmin(req)) return json({ error: "forbidden" }, 403);
+  if (!(await isAdmin(req))) return json({ error: "forbidden" }, 403);
   const b = await body(req);
   const r = await issuePartnerBatch(store(), { partner: b?.partner, session: b?.session, count: b?.count });
   if (!r.ok) return json(r, 400);

@@ -15,7 +15,7 @@ import { isAdmin } from "@/server/http";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request): Promise<Response> {
-  const admin = isAdmin(req);
+  const admin = await isAdmin(req);
   const s = admin ? null : readSession(req);
   if (!admin && !s) return json({ error: "no_session" }, 401);
   let body: unknown;

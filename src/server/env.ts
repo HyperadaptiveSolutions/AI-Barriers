@@ -42,6 +42,10 @@ export const env = {
   get replyTo(): string | null {
     return process.env.MAP_REPLY_TO || null;
   },
+  /** Dec 7. Where admin password reset links go. Set by Melissa; without it, "Forgot password?" sends nothing. */
+  get adminEmail(): string | null {
+    return process.env.ADMIN_EMAIL || null;
+  },
   /** Phase 5. Speaks the screens. Read only by src/server/voice/eleven.ts. */
   get elevenLabsApiKey(): string {
     return required("ELEVENLABS_API_KEY");

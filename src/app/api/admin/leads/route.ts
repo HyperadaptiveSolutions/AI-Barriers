@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 // The latest lead for one email address (I1 reads this). Admin only.
 export async function GET(req: Request) {
-  if (!isAdmin(req)) return json({ error: "forbidden" }, 403);
+  if (!(await isAdmin(req))) return json({ error: "forbidden" }, 403);
   const email = new URL(req.url).searchParams.get("email") || "";
   if (!new URL(req.url).searchParams.has("email")) return json({ leads: await recent() });
   if (!email || email.length > 200) return json({ error: "email" }, 400);

@@ -81,9 +81,17 @@ function SignIn({ onIn }: { onIn: () => void }) {
         <input id="adm-pw" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus />
         <p className="err" role="alert">{err}</p>
         <button className="primary" type="submit" disabled={busy || !pw}>Sign in</button>
+        <Forgot />
       </form>
     </main>
   );
+}
+
+// "Forgot password?": the link goes only to the admin email address set in Vercel.
+function Forgot() {
+  const [sent, setSent] = useState(false);
+  if (sent) return <p className="muted" id="adm-forgot-sent" aria-live="polite">If an admin email is set up, a reset link is on its way. It works once, for 30 minutes.</p>;
+  return <button type="button" className="txtlink" id="adm-forgot" onClick={async () => { await call("/api/admin/forgot", { method: "POST", json: {} }); setSent(true); }}>Forgot password?</button>;
 }
 
 function Issued({ codes, note }: { codes: string[]; note: string }) {

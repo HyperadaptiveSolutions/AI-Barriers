@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 export async function POST(req: Request) {
-  if (!isAdmin(req)) return json({ error: "forbidden" }, 403);
+  if (!(await isAdmin(req))) return json({ error: "forbidden" }, 403);
   const b = await body(req);
   const p = parseRecord(b);
   if (!p.ok) return json({ error: p.error }, 400);
