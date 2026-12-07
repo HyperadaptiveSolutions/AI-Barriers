@@ -214,10 +214,18 @@ test('H6 every run records who invited whom', { skip: live }, async () => {
   assert.equal(pa.invited_by, null); assert.equal(pb.invited_by, a.json.personId); assert.equal(pb.invite_code, a.json.codes[0]);
 });
 // Melissa, Dec 6 (decision card): H7 makes back-dated codes, which production refuses by design, so it runs on previews only.
-test('H7 an invite expires 14 days after it is issued', { skip: live || (process.env.ROI_PRODUCTION === '1' ? 'back-dating is off in production; runs on every preview' : false) }, async () => {
+// H7 changed on Melissa's instruction (Dec 7): first-group codes last until the end of January 9, 2027 (Mountain),
+// so no code can expire on a live deploy before then. Until that date H7 checks the floor holds; after it, the 14 days.
+test('H7 an invite expires 14 days after it is issued, and never before the end of January 9, 2027', { skip: live || (process.env.ROI_PRODUCTION === '1' ? 'back-dating is off in production; runs on every preview' : false) }, async () => {
   const fresh = await freshCode(Date.now() - 13 * 864e5); assert.equal((await api('/api/invite/start', { body: { code: fresh } })).json.ok, true, 'positive control: 13 days old still works');
   const old = await freshCode(Date.now() - 15 * 864e5);
-  const r = await api('/api/invite/start', { body: { code: old } }); assert.equal(r.json.ok, false); assert.equal(r.json.reason, 'expired');
+  const r = await api('/api/invite/start', { body: { code: old } });
+  if (Date.now() < Date.parse('2027-01-10T07:00:00.000Z')) {
+    assert.equal(r.json.ok, true, '15 days old still works until the end of January 9');
+    assert.equal(Date.parse((await inviteRow(old)).expires_at), Date.parse('2027-01-10T07:00:00.000Z'));
+    return;
+  }
+  assert.equal(r.json.ok, false); assert.equal(r.json.reason, 'expired');
   const p = await browser.newPage({ viewport: { width: 1280, height: 860 } }); await p.goto(withQuery(pageUrl, 'invite=' + old)); await p.waitForTimeout(1500);
   const w = await waitlistShown(p); await p.close(); assert.ok(w, 'the screen shows the waitlist for an expired code');
 });

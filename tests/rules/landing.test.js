@@ -67,7 +67,8 @@ async function open(q = '', { start = { ok: false, reason: 'expired' }, left = {
   await p.route('**/api/invite/start', r => { sent.start.push(JSON.parse(r.request().postData())); r.fulfill({ contentType: 'application/json', body: JSON.stringify(start) }); });
   await p.route('**/api/waitlist', r => { sent.waitlist.push(JSON.parse(r.request().postData())); r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
   await p.route('**/api/invites-left', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(left) }));
-  await p.goto(base + '/' + q);
+  const by = process.env.BYPASS ? '&x-vercel-protection-bypass=' + process.env.BYPASS + '&x-vercel-set-bypass-cookie=true' : '';
+  await p.goto(base + '/' + q + (q ? by : by.replace('&', '?')));
   await p.locator('#landing').waitFor({ state: 'visible', timeout: 15000 });
   await p.waitForTimeout(300);
   return { p, sent };
