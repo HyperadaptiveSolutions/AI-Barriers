@@ -7,9 +7,9 @@ export function setShowName(store: InviteStore, personId: unknown, show: unknown
 export function joinWaitlist(store: InviteStore, email: unknown, now?: number): Promise<{ ok: true } | Refused>;
 export const NOTE_MAX: number;
 export function cleanNote(v: unknown): string | null;
-export function issueCodes(store: InviteStore, count: unknown, now?: number, rand?: unknown, note?: unknown): Promise<{ ok: true; codes: string[] } | Refused>;
+export function issueCodes(store: InviteStore, count: unknown, now?: number, rand?: unknown, note?: unknown, issuedBy?: string | null): Promise<{ ok: true; codes: string[] } | Refused>;
 export const GUESS_LIMIT: number;
 export function guardedStart(store: InviteStore, raw: unknown, visitor: string | null, now?: number, opts?: { allowDev?: boolean }): Promise<{ ok: true; code: string; runId: string; inviter: string | null } | Refused>;
 export function addPartner(store: InviteStore, a: { slug: unknown; name: unknown }, now?: number): Promise<{ ok: true; partner: { slug: string; name: string } } | Refused>;
-export function issuePartnerBatch(store: InviteStore, a: { partner: unknown; session: unknown; count: unknown }, now?: number): Promise<{ ok: true; codes: string[] } | Refused>;
+export function issuePartnerBatch(store: InviteStore, a: { partner: unknown; session: unknown; count: unknown; issuedBy?: string | null }, now?: number): Promise<{ ok: true; codes: string[] } | Refused>;
 export function partnerOf(store: InviteStore, raw: unknown): Promise<string | null>;

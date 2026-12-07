@@ -1,14 +1,23 @@
-export const MIN_LENGTH: number; export const MAX_LENGTH: number; export const LINK_MINUTES: number; export const EMAILS_PER_HOUR: number;
-export type PasswordRow = { hash: string; version: number; updated_at: string };
-export type AuthStore = {
-  getPassword(): Promise<PasswordRow | null>;
-  setPassword(hash: string, at: string): Promise<void>;
-  insertReset(row: { token_hash: string; created_at: string; expires_at: string }): Promise<void>;
-  useReset(hash: string, at: string): Promise<"ok" | "used" | "expired" | "unknown">;
+export const MIN_LENGTH: number; export const MAX_LENGTH: number; export const LINK_MINUTES: number; export const INVITE_HOURS: number; export const EMAILS_PER_HOUR: number; export const NAME_MAX: number;
+export type Admin = { id: string; email: string; name: string | null; password_hash: string | null; version: number; added_by: string | null; created_at: string; password_set_at?: string | null; removed_at?: string | null };
+export type AccountStore = {
+  getByEmail(email: string): Promise<Admin | null>;
+  getById(id: string): Promise<Admin | null>;
+  listActive(): Promise<Admin[]>;
+  insertAdmin(row: { email: string; name: string | null; added_by: string | null; created_at: string }): Promise<Admin | "exists">;
+  removeAdmin(id: string, at: string): Promise<void>;
+  insertReset(row: { token_hash: string; admin_id: string; purpose: "reset" | "invite"; created_at: string; expires_at: string }): Promise<void>;
+  useReset(hash: string, passwordHash: string, at: string): Promise<"ok" | "used" | "expired" | "unknown">;
 };
 type Counter = { count(bucket: string, key: string, since: string): Promise<number>; add(bucket: string, key: string, at: string): Promise<void> };
+type Email = { from: string; to: string[]; subject: string; text: string; html: string };
 export function hashPassword(pw: string): Promise<string>;
 export function verifyPassword(pw: unknown, stored: unknown): Promise<boolean>;
-export function requestReset(store: AuthStore, counter: Counter, a: { adminEmail: string | null | undefined; origin: string }, now?: number): Promise<{ ok: true; email: { from: string; to: string[]; subject: string; text: string; html: string } } | { ok: false; reason: "no_admin_email" | "limit" }>;
-export function completeReset(store: AuthStore, a: { token: unknown; password: unknown; again: unknown }, now?: number): Promise<{ ok: true } | { ok: false; reason: string }>;
-export function memoryAuthStore(): AuthStore & { _hash(): string | null };
+export function ownerList(v: unknown): string[];
+export function findAdmin(store: AccountStore, email: unknown): Promise<Admin | null>;
+export function listAdmins(store: AccountStore): Promise<Admin[]>;
+export function requestReset(store: AccountStore, counter: Counter, a: { email: unknown; ownerEmails: string[]; origin: string }, now?: number): Promise<{ ok: true; email: Email } | { ok: false; reason: "email" | "not_admin" | "limit" }>;
+export function inviteAdmin(store: AccountStore, counter: Counter, a: { by: string | null; email: unknown; name: unknown; origin: string }, now?: number): Promise<{ ok: true; admin: Admin; email: Email } | { ok: false; reason: "email" | "name" | "exists" | "limit" }>;
+export function removeAdmin(store: AccountStore, a: { by: string | null; id: unknown; ownerEmails: string[] }, now?: number): Promise<{ ok: true } | { ok: false; reason: "unknown" | "self" | "owner" | "last" }>;
+export function completeReset(store: AccountStore, a: { token: unknown; password: unknown; again: unknown }, now?: number): Promise<{ ok: true } | { ok: false; reason: string }>;
+export function memoryAccountStore(): AccountStore;

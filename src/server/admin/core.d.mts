@@ -1,10 +1,13 @@
 export const ADMIN_COOKIE: string;
 export const ADMIN_HOURS: number;
 export const LOCK: { failures: number; windowMin: number };
-export function makeAdminToken(sessionSecret: string, adminSecret: string, now?: number, version?: number): string;
-export function readAdminToken(sessionSecret: string, adminSecret: string, token: unknown, now?: number, version?: number): boolean;
+import type { AccountStore, Admin } from "./password.mjs";
+export function makeAdminToken(sessionSecret: string, adminSecret: string, now?: number, who?: { a: string | null; v: number }): string;
+export function readAdminToken(sessionSecret: string, adminSecret: string, token: unknown, now?: number): { a: string | null; v: number } | null;
+export const SECRET_ADMIN: { id: null; email: null; name: string; version: number };
+export function sessionAdmin(store: AccountStore, sessionSecret: string, adminSecret: string, token: unknown, now?: number): Promise<Admin | typeof SECRET_ADMIN | null>;
 export function cookieFromHeader(header: string | null, name?: string): string | null;
 export function adminCookie(token: string, secure: boolean): string;
 export function clearAdminCookie(secure: boolean): string;
 type Counter = { count(bucket: string, key: string, since: string): Promise<number>; add(bucket: string, key: string, at: string): Promise<void> };
-export function signIn(store: Counter, a: { visitor: string | null; password: unknown; adminSecret: string; passwordHash?: string | null }, now?: number): Promise<{ ok: true } | { ok: false; reason: "locked" | "wrong" }>;
+export function signIn(counter: Counter, store: AccountStore, a: { visitor: string | null; email: unknown; password: unknown; adminSecret: string }, now?: number): Promise<{ ok: true; admin: Admin | null } | { ok: false; reason: "locked" | "wrong" }>;

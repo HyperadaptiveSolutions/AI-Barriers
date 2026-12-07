@@ -40,3 +40,5 @@ body { margin: 0; }
 .adm .signin label { font-size: .9rem; font-weight: 600; color: #4A4360; }
 .adm .txtlink { border: 0; background: none; padding: 4px 0; color: #4A2BD6; text-decoration: underline; align-self: flex-start; font-size: .9rem; }
 .adm .btnlink { display: inline-block; text-align: center; padding: 10px 16px; border-radius: 10px; background: #4A2BD6; color: #fff; font-weight: 700; text-decoration: none; }
+.adm .forgot { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.adm .forgot label { font-size: .9rem; font-weight: 600; color: #4A4360; }

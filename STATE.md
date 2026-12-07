@@ -2,7 +2,14 @@
 
 Read this at the start of every session. Update it before you finish.
 
-## December 7, 2026: admin password reset (branch claude/project-thread-1itj41)
+## December 7, 2026: own admin logins (branch claude/project-thread-1itj41; Melissa chose "Own logins, managed in the panel")
+- Several admins, each with their own email and password (table admins; admin_resets now per admin with purpose reset|invite). Migration 20261207000002_admins.sql drops the empty single-row admin_password and adds invites.issued_by.
+- ADMIN_EMAIL = owner address(es), comma-separated allowed. An owner's account is created at their first "Forgot password?". Owners can't be removed in the panel; nobody removes themselves or the last admin.
+- Admins tab: add (name + email; emails them a 72-hour set-password link), remove (ends their sessions at once). Codes and partner batches record issued_by (the admin's email; null for ADMIN_SECRET or scripts).
+- Sign-in: email + password; blank email + ADMIN_SECRET still works (CI, scripts). Cookie carries {admin id, version}; a reset or removal raises the version. adminOf(req) in src/server/http.ts gives who is calling.
+- Tests M1 to M8 in tests/rules/admin-reset.test.js; admin.test.js token and L6 tests updated to the new API (spec changed on her choice; assertions on behavior unchanged).
+
+## December 7, 2026: admin password reset (superseded the same day by own logins above)
 - Melissa's own admin password (scrypt hash in admin_password, one row) set through "Forgot password?": POST /api/admin/forgot emails a one-time link to ADMIN_EMAIL only (3 an hour); /admin/reset sets the password (12+ characters, typed twice). Links: SHA-256 of a random token in admin_resets, 30 minutes, one use (use_admin_reset). Migration 20261207000001_admin_password.sql APPLIED.
 - Setting a password raises its version; the admin cookie carries the version, so every older session ends. isAdmin is now async (reads the version).
 - ADMIN_SECRET still signs in (scripts, CI). ADMIN_EMAIL is not build-required: without it, Forgot sends nothing.

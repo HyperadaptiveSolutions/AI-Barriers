@@ -1,11 +1,13 @@
 "use client";
-// The admin panel (Dec 6): Melissa issues codes, adds partners, issues partner batches and reads leads.
+// The admin panel (Dec 6): admins issue codes, add partners, issue partner batches and read leads.
+// Since Dec 7 each admin has their own sign-in, and the Admins tab adds and removes them.
 // Every call goes through the admin routes; the browser only ever holds the httpOnly sign-in cookie.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toCsv } from "@/admin/csv.mjs";
 
 type Who = { first_name: string; email: string } | null;
-type Code = { code: string; issued_at: string; expires_at: string; note: string | null; dev: boolean; status: "used" | "unused" | "expired"; spent_at: string | null; used_by: Who; from: Who; partner: string | null; hop: number | null; session: string | null };
+type Code = { code: string; issued_at: string; expires_at: string; note: string | null; dev: boolean; status: "used" | "unused" | "expired"; spent_at: string | null; used_by: Who; from: Who; partner: string | null; hop: number | null; session: string | null; issued_by: string | null };
+type AdminRow = { id: string; email: string; name: string | null; created_at: string; has_password: boolean; owner: boolean };
 type Partner = { slug: string; name: string; created_at: string };
 type Lead = { created_at: string; first_name: string; last_name: string; org: string; email: string; barriers: string[]; start_with: string; first_move: string; partner: string | null; invited_by: Who; code: string | null; email_status: string };
 
@@ -28,9 +30,11 @@ function download(name: string, text: string) {
 }
 const linkOf = (code: string) => (typeof location === "undefined" ? "" : location.origin + "/?invite=" + code);
 
+const TABS = { codes: "Codes", partners: "Partners", leads: "Leads", admins: "Admins" } as const;
+
 export default function AdminPanel() {
   const [state, setState] = useState<"checking" | "out" | "in">("checking");
-  const [tab, setTab] = useState<"codes" | "partners" | "leads">("codes");
+  const [tab, setTab] = useState<"codes" | "partners" | "leads" | "admins">("codes");
   const [codes, setCodes] = useState<Code[]>([]);
   const [partners, setPartners] = useState<Partner[]>([]);
   const [leads, setLeads] = useState<Lead[]>([]);
@@ -50,8 +54,8 @@ export default function AdminPanel() {
       <header className="adm-top">
         <h1>Admin</h1>
         <nav role="tablist">
-          {(["codes", "partners", "leads"] as const).map((t) => (
-            <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t === "codes" ? "Codes" : t === "partners" ? "Partners" : "Leads"}</button>
+          {(["codes", "partners", "leads", "admins"] as const).map((t) => (
+            <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{TABS[t]}</button>
           ))}
         </nav>
         <label className="hide"><input type="checkbox" checked={hideTest} onChange={(e) => setHideTest(e.target.checked)} /> Hide test data</label>
@@ -60,15 +64,16 @@ export default function AdminPanel() {
       {tab === "codes" && <Codes codes={hideTest ? codes.filter((c) => !testCode(c)) : codes} reload={load} />}
       {tab === "partners" && <Partners partners={hideTest ? partners.filter((p) => !isTestPartner(p.slug)) : partners} codes={codes} reload={load} />}
       {tab === "leads" && <Leads leads={hideTest ? leads.filter((l) => !testLead(l)) : leads} />}
+      {tab === "admins" && <Admins onOut={() => setState("out")} />}
     </main>
   );
 }
 
 function SignIn({ onIn }: { onIn: () => void }) {
-  const [pw, setPw] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+  const [email, setEmail] = useState(""), [pw, setPw] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
   const go = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr("");
-    const r = await call("/api/admin/login", { method: "POST", json: { password: pw } });
+    const r = await call("/api/admin/login", { method: "POST", json: { email: email.trim(), password: pw } });
     setBusy(false);
     if (r.status === 200) { setPw(""); onIn(); return; }
     setErr(r.status === 429 ? "Too many wrong tries. Locked for 15 minutes." : "That password isn't right.");
@@ -77,21 +82,30 @@ function SignIn({ onIn }: { onIn: () => void }) {
     <main className="adm adm-in">
       <form className="card signin" onSubmit={go}>
         <h1>Admin</h1>
+        <label htmlFor="adm-email">Email</label>
+        <input id="adm-email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
         <label htmlFor="adm-pw">Password</label>
-        <input id="adm-pw" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus />
+        <input id="adm-pw" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />
         <p className="err" role="alert">{err}</p>
         <button className="primary" type="submit" disabled={busy || !pw}>Sign in</button>
-        <Forgot />
+        <Forgot email={email} />
       </form>
     </main>
   );
 }
 
-// "Forgot password?": the link goes only to the admin email address set in Vercel.
-function Forgot() {
-  const [sent, setSent] = useState(false);
-  if (sent) return <p className="muted" id="adm-forgot-sent" aria-live="polite">If an admin email is set up, a reset link is on its way. It works once, for 30 minutes.</p>;
-  return <button type="button" className="txtlink" id="adm-forgot" onClick={async () => { await call("/api/admin/forgot", { method: "POST", json: {} }); setSent(true); }}>Forgot password?</button>;
+// "Forgot password?": the link goes only to that admin's own address. The answer is the same for any address.
+function Forgot({ email }: { email: string }) {
+  const [open, setOpen] = useState(false), [addr, setAddr] = useState(""), [sent, setSent] = useState(false);
+  if (sent) return <p className="muted" id="adm-forgot-sent" aria-live="polite">If that address belongs to an admin, a reset link is on its way. It works once, for 30 minutes.</p>;
+  if (!open) return <button type="button" className="txtlink" id="adm-forgot" onClick={() => { setAddr(email); setOpen(true); }}>Forgot password?</button>;
+  return (
+    <div className="forgot">
+      <label htmlFor="adm-forgot-email">Your admin email</label>
+      <input id="adm-forgot-email" type="email" value={addr} onChange={(e) => setAddr(e.target.value)} />
+      <button type="button" id="adm-forgot-send" disabled={!addr.trim()} onClick={async () => { await call("/api/admin/forgot", { method: "POST", json: { email: addr.trim() } }); setSent(true); }}>Email me a reset link</button>
+    </div>
+  );
 }
 
 function Issued({ codes, note }: { codes: string[]; note: string }) {
@@ -134,13 +148,13 @@ function Codes({ codes, reload }: { codes: Code[]; reload: () => void }) {
       <Table
         id="adm-codes"
         empty="No codes yet."
-        head={["Code", "Status", "Issued", "Note", "From", "Used by", "Partner"]}
+        head={["Code", "Status", "Issued", "Note", "From", "Issued by", "Used by", "Partner"]}
         rows={codes.map((c) => [
           <code key="c">{c.code}</code>, <span key="s" className={"pill " + c.status}>{c.status === "used" ? "Used" : c.status === "expired" ? "Expired" : "Unused"}</span>,
-          day(c.issued_at), c.note || "", c.from ? `${c.from.first_name} (${c.from.email})` : "You",
+          day(c.issued_at), c.note || "", c.from ? `${c.from.first_name} (${c.from.email})` : "Admin", c.from ? "" : c.issued_by || "Admin secret",
           c.used_by ? `${c.used_by.first_name} (${c.used_by.email}), ${day(c.spent_at)}` : "", c.partner ? `${c.partner}${c.session ? ", " + c.session : ""}${c.hop ? " (their invite)" : ""}` : "",
         ])}
-        csv={() => download("all-codes.csv", toCsv(["code", "status", "issued", "expires", "note", "from", "used by", "used on", "partner", "session", "hop"], codes.map((c) => [c.code, c.status, c.issued_at, c.expires_at, c.note, c.from?.email, c.used_by?.email, c.spent_at, c.partner, c.session, c.hop])))}
+        csv={() => download("all-codes.csv", toCsv(["code", "status", "issued", "expires", "note", "from", "issued by", "used by", "used on", "partner", "session", "hop"], codes.map((c) => [c.code, c.status, c.issued_at, c.expires_at, c.note, c.from?.email, c.from ? null : c.issued_by, c.used_by?.email, c.spent_at, c.partner, c.session, c.hop])))}
       />
     </section>
   );
@@ -208,6 +222,53 @@ function Leads({ leads }: { leads: Lead[] }) {
         ])}
         csv={() => download("leads.csv", toCsv(["date", "first name", "last name", "company", "email", "barriers", "start with", "first move", "partner", "invited by", "code", "map email"], shown.map((l) => [l.created_at, l.first_name, l.last_name, l.org, l.email, l.barriers, l.start_with, l.first_move, l.partner, l.invited_by?.email, l.code, l.email_status])))}
       />
+    </section>
+  );
+}
+
+const ADMIN_ERR: Record<string, string> = { email: "That doesn't look like an email address.", name: "Add their name.", exists: "That person is already an admin.", limit: "Too many added this hour. Try again later." };
+const REMOVE_ERR: Record<string, string> = { self: "You can't remove yourself.", owner: "The owner can't be removed here.", last: "There has to be at least one admin.", unknown: "That admin is already gone." };
+
+function Admins({ onOut }: { onOut: () => void }) {
+  const [list, setList] = useState<AdminRow[]>([]), [me, setMe] = useState<string | null>(null);
+  const [email, setEmail] = useState(""), [name, setName] = useState(""), [err, setErr] = useState(""), [done, setDone] = useState("");
+  const load = useCallback(async () => {
+    const r = await call("/api/admin/admins");
+    if (r.status === 403) return onOut();
+    setList(r.j.admins || []); setMe(r.j.me ?? null);
+  }, [onOut]);
+  useEffect(() => { load(); }, [load]);
+  const add = async (e: React.FormEvent) => {
+    e.preventDefault(); setErr(""); setDone("");
+    const r = await call("/api/admin/admins", { method: "POST", json: { email: email.trim(), name: name.trim() } });
+    if (r.status !== 200) return setErr(ADMIN_ERR[r.j.error] || "Couldn't add them. Try again.");
+    setDone(r.j.emailed ? `Added. ${email.trim()} has an email with a link to set their password (it works for 72 hours).` : `Added, but the email didn't send. Ask them to use "Forgot password?" on the sign-in page.`);
+    setEmail(""); setName(""); load();
+  };
+  const remove = async (a: AdminRow) => {
+    if (!window.confirm(`Remove ${a.name || a.email} as an admin? They are signed out right away.`)) return;
+    const r = await call("/api/admin/admins", { method: "DELETE", json: { id: a.id } });
+    if (r.status === 403) return onOut();
+    setErr(r.status === 200 ? "" : REMOVE_ERR[r.j.error] || "Couldn't remove them."); load();
+  };
+  return (
+    <section>
+      <form className="card form" onSubmit={add}>
+        <h2>Add an admin</h2>
+        <div className="row">
+          <label className="grow">Name <input id="adm-aname" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="Carol" /></label>
+          <label className="grow">Email <input id="adm-aemail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="carol@company.com" /></label>
+          <button className="primary" type="submit">Add</button>
+        </div>
+        <p className="err" role="alert">{err}</p>
+        {done && <p className="muted" aria-live="polite">{done}</p>}
+        <p className="muted">They get an email with a link to set their own password. Every admin can issue codes, see leads and add or remove admins.</p>
+      </form>
+      <Table id="adm-admins" empty="No admins yet. The owner address in Vercel (ADMIN_EMAIL) becomes the first: use Forgot password? on the sign-in page." head={["Name", "Email", "Added", "Password", ""]}
+        rows={list.map((a) => [
+          a.name || (a.owner ? "Owner" : ""), a.email, day(a.created_at), a.has_password ? "Set" : "Not set yet",
+          a.owner ? <span key="o" className="muted">Owner</span> : a.id === me ? <span key="m" className="muted">You</span> : <button key="r" onClick={() => remove(a)}>Remove</button>,
+        ])} />
     </section>
   );
 }

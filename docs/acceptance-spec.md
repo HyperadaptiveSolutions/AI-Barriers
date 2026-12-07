@@ -92,12 +92,15 @@ Admin panel (Dec 6, 2026):
 - L5 The admin secret never reaches the browser; the sign-in cookie is httpOnly; signing out locks the page.
 - L6 Five wrong passwords in 15 minutes lock that visitor out (rules test).
 
-Admin password reset (Dec 7, 2026):
-- M1 The reset email goes only to the admin address, with one link that lasts 30 minutes; at most three an hour.
-- M2 A link works once and dies after 30 minutes; a made-up link is refused.
+Admin accounts (Dec 7, 2026; Melissa chose own logins, managed in the panel):
+- M1 A reset email goes only to that admin's own address, with one link that lasts 30 minutes; at most three an hour per address. An address that is not an admin gets nothing. The owner (ADMIN_EMAIL) is an admin from the start.
+- M2 A link works once and dies after its time; a made-up link is refused.
 - M3 The password is at least 12 characters, typed twice, stored hashed.
-- M4 The new password signs in, ADMIN_SECRET still does, and every older session ends.
-- M5 The reset page shows why a link is refused; the sign-in offers "Forgot password?".
+- M4 Each admin signs in with their own email and password; ADMIN_SECRET still does; a reset ends only that admin's older sessions.
+- M5 The reset page shows why a link is refused; the sign-in offers "Forgot password?"; the admin list refuses without sign-in.
+- M6 Adding an admin emails them, and only them, a 72-hour link to set their password; the same address twice is refused.
+- M7 Removing an admin ends their sessions and sign-in; nobody removes themselves, the owner, or the last admin.
+- M8 Codes and partner batches record which admin issued them.
 
 ## Open decisions that change the tests
 - Voice provider for the live site.

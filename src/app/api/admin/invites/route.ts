@@ -1,13 +1,14 @@
 import { issueCodes } from "@/server/invites/core.mjs";
 import { store } from "@/server/invites/store";
 import { env } from "@/server/env";
-import { body, isAdmin, json } from "@/server/http";
+import { adminOf, body, isAdmin, json } from "@/server/http";
 
 export const dynamic = "force-dynamic";
 
 // Melissa's first batch, and the tests. Needs the x-admin-secret header.
 export async function POST(req: Request) {
-  if (!(await isAdmin(req))) return json({ error: "forbidden" }, 403);
+  const me = await adminOf(req);
+  if (!me) return json({ error: "forbidden" }, 403);
   const b = await body(req);
   let now = Date.now();
   if (b?.issuedAt !== undefined) {
@@ -15,7 +16,7 @@ export async function POST(req: Request) {
     now = Date.parse(String(b.issuedAt));
     if (!Number.isFinite(now)) return json({ error: "issuedAt" }, 400);
   }
-  const r = await issueCodes(store(), b?.count ?? 1, now, undefined, b?.note);
+  const r = await issueCodes(store(), b?.count ?? 1, now, undefined, b?.note, me.email);
   return r.ok ? json(r) : json(r, 400);
 }
 

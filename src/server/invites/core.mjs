@@ -133,12 +133,15 @@ export function cleanNote(v) {
   const t = v.replace(/\s+/g, " ").trim().slice(0, NOTE_MAX);
   return t || null;
 }
-export async function issueCodes(store, count, now = Date.now(), rand, note = null) {
+// issuedBy: the admin's email when issued from the panel (Dec 7); null from a script or ADMIN_SECRET.
+const byOf = (v) => (typeof v === "string" && v.trim() ? v.trim().toLowerCase().slice(0, 200) : null);
+export async function issueCodes(store, count, now = Date.now(), rand, note = null, issuedBy = null) {
   const n = Number.isInteger(count) && count >= 1 && count <= 200 ? count : 0;
   if (!n) return { ok: false, reason: "count" };
   const nt = cleanNote(note);
   for (let attempt = 0; attempt < 3; attempt++) {
-    const invites = freshInvites(null, now, n, rand).map((i) => (nt ? { ...i, note: nt } : i));
+    const by = byOf(issuedBy);
+    const invites = freshInvites(null, now, n, rand).map((i) => ({ ...i, ...(nt ? { note: nt } : {}), ...(by ? { issued_by: by } : {}) }));
     if ((await store.insertInvites(invites)) === "ok") return { ok: true, codes: invites.map((i) => i.code) };
   }
   return { ok: false, reason: "busy" };
@@ -159,13 +162,14 @@ export async function addPartner(store, { slug, name } = {}, now = Date.now()) {
 }
 
 /** A partner's batch: count (1 to 12) unspent codes with no owner, tagged at hop 0. */
-export async function issuePartnerBatch(store, { partner, session, count } = {}, now = Date.now(), rand) {
+export async function issuePartnerBatch(store, { partner, session, count, issuedBy } = {}, now = Date.now(), rand) {
   if (!Number.isInteger(count) || count < 1 || count > BATCH_MAX) return { ok: false, reason: "count" };
   const label = typeof session === "string" ? session.trim() : "";
   if (!label || label.length > SESSION_LABEL_MAX) return { ok: false, reason: "session" };
   if (typeof partner !== "string" || !PARTNER_SLUG.test(partner) || !(await store.getPartner(partner))) return { ok: false, reason: "partner" };
   for (let attempt = 0; attempt < 3; attempt++) {
-    const invites = freshInvites(null, now, count, rand, { source_partner: partner, partner_hop: 0, session_label: label });
+    const by = byOf(issuedBy);
+    const invites = freshInvites(null, now, count, rand, { source_partner: partner, partner_hop: 0, session_label: label, ...(by ? { issued_by: by } : {}) });
     if ((await store.insertInvites(invites)) === "ok") return { ok: true, codes: invites.map((i) => i.code) };
   }
   return { ok: false, reason: "busy" };

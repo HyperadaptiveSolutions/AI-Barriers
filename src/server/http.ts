@@ -1,8 +1,9 @@
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
 import { env } from "@/server/env";
-import { cookieFromHeader, readAdminToken } from "@/server/admin/core.mjs";
-import { passwordVersion } from "@/server/admin/store";
+import { cookieFromHeader, sessionAdmin, SECRET_ADMIN } from "@/server/admin/core.mjs";
+import { accountStore } from "@/server/admin/store";
+import type { Admin } from "@/server/admin/password.mjs";
 
 export const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
@@ -16,17 +17,16 @@ export async function body(req: Request): Promise<Record<string, unknown> | null
   }
 }
 
-/** The admin secret in the x-admin-secret header (scripts, CI), or the admin panel's signed cookie. */
-// Async since Dec 7: a cookie is checked against the password's version, so a reset ends older sessions.
-export async function isAdmin(req: Request): Promise<boolean> {
+/**
+ * Who is calling as an admin: the x-admin-secret header (scripts, CI) or an ADMIN_SECRET sign-in gives SECRET_ADMIN;
+ * a panel cookie gives that admin, while their account is active and their password unchanged. Null otherwise.
+ */
+export async function adminOf(req: Request): Promise<Admin | typeof SECRET_ADMIN | null> {
   const got = Buffer.from(req.headers.get("x-admin-secret") || "");
   const want = Buffer.from(env.adminSecret);
-  if (got.length === want.length && timingSafeEqual(got, want)) return true;
+  if (got.length === want.length && timingSafeEqual(got, want)) return SECRET_ADMIN;
   const token = cookieFromHeader(req.headers.get("cookie"));
-  if (!token || !readAdminToken(env.sessionSecret, env.adminSecret, token, Date.now(), readVersionOf(token))) return false;
-  return readVersionOf(token) === (await passwordVersion().catch(() => -1));
+  if (!token) return null;
+  return sessionAdmin(accountStore(), env.sessionSecret, env.adminSecret, token).catch(() => null);
 }
-// The version inside a token whose signature readAdminToken has checked.
-function readVersionOf(token: string): number {
-  try { const v = JSON.parse(Buffer.from(token.split(".")[0], "base64url").toString("utf8")).v; return typeof v === "number" ? v : 0; } catch { return -1; }
-}
+export const isAdmin = async (req: Request): Promise<boolean> => (await adminOf(req)) !== null;

@@ -1,5 +1,6 @@
 import "server-only";
 import { DEFAULT_VOICE, DEFAULT_LIVE_MODEL, DEFAULT_STUDIO_MODEL } from "@/server/voice/core.mjs";
+import { ownerList } from "@/server/admin/password.mjs";
 
 // Lazy accessors, copied in pattern from terrain-read on 2026-12-05. Only a
 // route handler reaches into env.*, so a missing variable fails that request,
@@ -42,9 +43,9 @@ export const env = {
   get replyTo(): string | null {
     return process.env.MAP_REPLY_TO || null;
   },
-  /** Dec 7. Where admin password reset links go. Set by Melissa; without it, "Forgot password?" sends nothing. */
-  get adminEmail(): string | null {
-    return process.env.ADMIN_EMAIL || null;
+  /** Dec 7. The owner admin(s): an address in ADMIN_EMAIL (comma-separated for more than one) is an admin from the start and cannot be removed in the panel. */
+  get adminOwners(): string[] {
+    return ownerList(process.env.ADMIN_EMAIL);
   },
   /** Phase 5. Speaks the screens. Read only by src/server/voice/eleven.ts. */
   get elevenLabsApiKey(): string {
