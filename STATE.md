@@ -2,7 +2,7 @@
 
 Read this at the start of every session. Update it before you finish.
 
-## December 7, 2026: landing page (branch claude/landing-page; NOT live, merge only on Melissa's "merge")
+## December 7, 2026: landing page (PR 1, merged by Melissa 18:23Z; LIVE at map.hyperadaptive.solutions, checked 18:35Z)
 - No working code now shows a landing page in place of the bare waitlist: headline, sample map (barrier names blurred), invite-code box, "Why it's invite only", Request an invite form, counter in the header. Copy approved by Melissa in the landing-page thread (preview artifact Gv46fmVZ1Z6xjomF5mAfxF). Markup lives in public/roi/engine.js (LD_HTML, waitlist()); styles in src/roi/landing.css, all scoped to #landing / #ld-*.
 - Code expiry (R5, changed on Melissa's instruction Dec 7): the later of 14 days and end of January 9, 2027 Mountain (2027-01-10T07:00Z). Acceptance H3 and H9 updated to that rule; rules tests use T0 after the floor, so unchanged.
 - Request form: waitlist rows now hold first_name, last_name, role, leads_ai, roi_owner, why, via. POST /api/waitlist still accepts the old {email} body. Each request emails the ADMIN_EMAIL owners (best effort, reply-to the requester).
