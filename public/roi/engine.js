@@ -843,18 +843,118 @@ async function gate() {
   if (code) {
     const r = await postJSON("/api/invite/start", { code });
     if (r && r.ok === true) { INVITER = typeof r.inviter === "string" && r.inviter ? r.inviter : null; return opening(); }
+    return waitlist(true);
   }
-  return waitlist();
+  return waitlist(false);
 }
-async function waitlist() {
+/* Landing page (Melissa, Dec 7 2026): in place of the bare waitlist. Copy approved by her in the landing-page thread. */
+const LD_CODE = /^[ACDEFGHJKLMNPQRTUVWXYZ234679]{6}$/; // same alphabet as src/server/invites/code.mjs
+const LD_HTML = `
+<div class="ld-hero">
+  <div>
+    <p class="ld-kick" id="ld-kick">Invite only. 25 invites, closing Fri, Dec 18.</p>
+    <h1>What's holding up the return on your AI?</h1>
+    <p class="ld-lede">I built this because I keep hearing about the gap between AI and ROI. And the truth is, it's not really a measurement problem. It's a barrier problem. We've identified five barriers that keep organizations from seeing the return on AI.</p>
+    <p class="ld-lede">In 12 minutes, this simulation surfaces the ones in your organization and helps you build a leadership narrative around your next move. So there's no dollar figure at the end. You walk away knowing where your AI integration efforts are hitting blocks and a map of what to change. And you can run it whenever suits you over the break.</p>
+    <form class="ld-card" id="ld-codeform" novalidate>
+      <label for="ld-code">Got an invite? Pop your code in here.</label>
+      <div class="ld-row"><input id="ld-code" autocomplete="off" maxlength="6" placeholder="ABC234"><button class="ld-btn" type="submit">Let's go</button></div>
+      <p class="ld-msg" id="ld-codemsg" role="status"></p>
+      <p class="ld-alt">Got a code from someone? It works whatever the counter says. No code? <a href="#ld-request">Request an invite</a></p>
+    </form>
+  </div>
+  <div>
+    <article class="ld-map" aria-label="Sample map">
+      <div class="ld-mh"><img src="/img/logo.png" alt="Hyperadaptive Solutions"><span>Finding the ROI in AI</span></div>
+      <div class="ld-mb">
+        <div><h3>Your map</h3><p class="ld-idea">The idea: AI drafts the first pass of every business unit's monthly variance notes.</p></div>
+        <div>
+          <p class="ld-k">What's holding up your return</p>
+          <div class="ld-tiles" aria-label="Five barriers, names hidden">
+            <div class="ld-t ld-clear"><i></i><i></i><b>Clear</b></div><div class="ld-t ld-held"><i></i><i></i><b>Stalled</b></div><div class="ld-t ld-held"><i></i><i></i><b>Stalled</b></div><div class="ld-t ld-held"><i></i><i></i><b>Stalled</b></div><div class="ld-t ld-under"><i></i><i></i><b>Underway</b></div>
+          </div>
+          <p class="ld-lock">Your barriers show up here once you've played.</p>
+        </div>
+        <div class="ld-start"><p>Where to start: name an AI Lead in each finance team and protect a few hours of their week, so the people who know the numbers build this with the rest of the team.</p></div>
+        <div class="ld-cost"><b>What it's costing you</b><span>Two analysts use it well. Everyone else has a license and still drafts by hand, so the time savings never show up.</span></div>
+        <p class="ld-board">For the board: <span>"Three barriers are holding up our return. We know which one we fix first."</span></p>
+      </div>
+    </article>
+    <p class="ld-cap">A sample. Yours is built from your own answers.</p>
+  </div>
+</div>
+<div class="ld-sec"><div class="ld-two">
+  <div>
+    <h2>Why it's invite only</h2>
+    <p>Two reasons. First, the debrief. Each of the first 25 gets 20 minutes with me or Liza Ridgway, any time through January 23. We finish your board page together and talk through your first move.</p>
+    <p>Second, there's real value here. You're getting a board-level narrative and a clear look at barriers very few people have shone a light on. And we've got data that backs up that these are the barriers.</p>
+    <p>Every code in this group works through January 9.</p>
+    <div class="ld-sig"><img src="/img/book.webp" alt="Hyperadaptive, the book"><p><b>Melissa Reeve</b>Author of <i>Hyperadaptive</i> (IT Revolution, 2026)</p></div>
+  </div>
+  <ul class="ld-dates"><li><b>Dec 18</b>Last day to grab one of the 25</li><li><b>Jan 9</b>Run your 12 minutes by then</li><li><b>Jan 23</b>Last debriefs</li></ul>
+</div></div>
+<div class="ld-sec" id="ld-request"><div class="ld-two ld-req">
+  <div><h2 id="ld-reqtitle">Request an invite</h2><p id="ld-reqlede">We're choosy about who gets one, so tell us a little about you and your AI work. I read every request myself and try to get back to you within 24 hours.</p></div>
+  <form id="ld-ask" novalidate>
+    <div class="ld-row"><label style="flex:1 1 150px">First name<input name="first" autocomplete="given-name" required></label><label style="flex:1 1 150px">Last name<input name="last" autocomplete="family-name" required></label></div>
+    <label>Work email<input name="email" type="email" autocomplete="email" required></label>
+    <label>Your role<select name="role" required><option value="">Choose one</option><option>CEO or president</option><option>CFO or finance</option><option>CIO, CTO or CDO</option><option>COO or operations</option><option>CHRO or people</option><option>Business unit or function head</option><option>AI or transformation lead</option><option>Consultant or advisor</option><option>Something else</option></select></label>
+    <label>Are you leading an AI initiative?<select name="leads" required><option value="">Choose one</option><option>Yes, it's mine</option><option>I share it with others</option><option>Not yet, but I'm about to</option><option>No</option></select></label>
+    <label>Are you on the hook for showing its return?<select name="roi" required><option value="">Choose one</option><option>Yes, to my board or CEO</option><option>Yes, to my boss</option><option>Not directly</option></select></label>
+    <label>Why do you want an invite? <input name="why" required placeholder="One sentence is plenty"></label>
+    <label><span>Who sent you here? <span class="ld-opt">(optional)</span></span><input name="via" autocomplete="off"></label>
+    <button class="ld-btn" type="submit" id="ld-askbtn">Request an invite</button>
+    <p class="ld-msg" id="ld-askmsg" role="status"></p>
+    <p id="ld-done" hidden>Thank you! We're on it.</p>
+  </form>
+</div></div>
+<div class="ld-foot">
+  <p>We use your name and email to send your map and set up your debrief. Your answers are anonymized before they're kept for analysis, with nothing linked to you or your company.</p>
+  <p>A staged simulation by Melissa M. Reeve, Hyperadaptive Solutions. Built on the Hyperadaptive Model for AI Integration, CC BY 4.0.</p>
+</div>`;
+async function waitlist(refused) {
   INRUN = false; syncGoBack();
-  RUN++; S = fresh(); G = freshG(); layout(false); $("restart").hidden = true; $("line").hidden = true; $("stage").hidden = false; put(); setWeb();
-  caption("", "This one's invite only, for now.", [], "Leave your work email and we'll send you an invite when a seat opens up.", true);
-  for (;;) {
-    const f = await form([{ k: "email", label: "Work email", email: true, ac: "email" }], "Put me on the list");
-    const r = await postJSON("/api/waitlist", { email: f.email });
-    if (r && r.ok === true) { $("controls").replaceChildren(); caption("", "You're on the list. We'll be in touch soon.", [], ""); return; }
+  RUN++; S = fresh(); G = freshG(); layout(false); $("restart").hidden = true; $("line").hidden = true;
+  if ($("landing")) return;
+  const cols = $("cols"), main = cols.parentElement, clock = document.querySelector(".bar .clock"), foot = document.querySelector(".foot");
+  cols.hidden = true; if (foot) foot.hidden = true;
+  const count = el("div", { id: "ld-count", title: "This number drops each time an invite goes out." });
+  count.innerHTML = '<b id="ld-left"></b><span id="ld-counttext">Closes Fri, Dec 18.</span>';
+  if (clock) { clock.hidden = true; clock.after(count); }
+  const banner = el("div", { id: "ld-banner", hidden: !refused }, el("div", { class: "in", id: "ld-bannertext", text: "Shoot, that code has expired or already been used. Request an invite below and tell us who sent you." }));
+  main.before(banner);
+  const land = el("div", { id: "landing" }); land.innerHTML = LD_HTML; main.append(land);
+  $("ld-codeform").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const c = $("ld-code").value.trim().toUpperCase();
+    if (!LD_CODE.test(c)) { $("ld-codemsg").textContent = "Codes are six letters and numbers. Check the one in your invite."; return; }
+    location.search = "?invite=" + c;
+  });
+  $("ld-ask").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target, msg = $("ld-askmsg");
+    if (!f.checkValidity()) { msg.textContent = "Just need a quick answer to each question."; return; }
+    msg.textContent = "";
+    const v = (k) => f.elements[k].value.trim();
+    const r = await postJSON("/api/waitlist", { email: v("email"), first: v("first"), last: v("last"), role: v("role"), leads: v("leads"), roi: v("roi"), why: v("why"), via: v("via") });
+    if (!r || r.ok !== true) { msg.textContent = "Just need a quick answer to each question."; return; }
+    f.querySelectorAll("label,.ld-row,button").forEach((x) => { x.hidden = true; });
+    $("ld-done").hidden = false;
+  });
+  let left = null, open = true;
+  try { const j = await (await fetch("/api/invites-left")).json(); if (typeof j.left === "number") left = j.left; if (j.open === false) open = false; } catch (e) {}
+  if (open && left !== 0) {
+    if (left !== null) { $("ld-left").textContent = String(left); $("ld-counttext").innerHTML = "of 25 invites left.<br>Closes Fri, Dec 18."; }
+    return;
   }
+  const gone = left === 0;
+  $("ld-left").textContent = gone ? "0" : "";
+  $("ld-counttext").innerHTML = (gone ? "invites left in the first 25." : "The first group is closed.") + "<br>Codes already sent still work.";
+  $("ld-kick").textContent = gone ? "All 25 invites are out. Codes already sent still work." : "The first group is closed. Codes already sent still work.";
+  $("ld-reqtitle").textContent = "Want to hear what comes next?";
+  $("ld-reqlede").textContent = "Tell us who you are and we'll keep you posted.";
+  $("ld-askbtn").textContent = "Keep me posted";
+  $("ld-bannertext").textContent = "Shoot, that code has expired or already been used. Leave your details below and tell us who sent you, and we'll sort it out.";
 }
 async function redeemOnce() {
   if (REDEEMED) return; REDEEMED = true;

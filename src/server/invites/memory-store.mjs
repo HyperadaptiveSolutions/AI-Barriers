@@ -27,6 +27,8 @@ export function memoryStore() {
     },
     async setShowName(id, show) { const p = people.get(id); if (!p) return false; p.show_name = show; return true; },
     async addWaitlist(row) { waitlist.push({ ...row }); },
+    async listWaitlist(limit) { return [...waitlist].reverse().slice(0, limit); },
+    async countFirst25() { let n = 0; for (const i of invites.values()) if (i.first25 === true) n++; return n; },
     async countFailures(visitor, since) { return failures.filter((f) => f.visitor === visitor && f.at >= since).length; },
     async recordFailure(visitor, at) { failures.push({ visitor, at }); }
   };

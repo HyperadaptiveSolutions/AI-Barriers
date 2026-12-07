@@ -35,7 +35,19 @@ function supabaseStore(): InviteStore {
       const rows: unknown = await one(db().from("people").update({ show_name: show }).eq("id", id).select("id"));
       return Array.isArray(rows) && rows.length === 1;
     },
-    async addWaitlist(row) { await one(db().from("waitlist").insert(row)); },
+    async addWaitlist(row) {
+      const { error } = await db().from("waitlist").insert(row);
+      if (!error) return;
+      // Before the landing migration runs, keep the email rather than lose the request.
+      if (error.code === "42703" || error.code === "PGRST204") { await one(db().from("waitlist").insert({ email: row.email, created_at: row.created_at })); return; }
+      throw new Error(error.message);
+    },
+    listWaitlist: (limit) => one(db().from("waitlist").select("*").order("created_at", { ascending: false }).limit(limit)),
+    async countFirst25() {
+      const { count, error } = await db().from("invites").select("*", { count: "exact", head: true }).eq("first25", true);
+      if (error) throw new Error(error.message);
+      return count ?? 0;
+    },
     listOwned: (owner) => one(db().from("invites").select("*").eq("owner", owner).order("code")),
     listRecent: (limit) => one(db().from("invites").select("*").order("issued_at", { ascending: false }).limit(limit)),
     listPartners: () => one(db().from("partners").select("*").order("created_at", { ascending: false })),

@@ -1,5 +1,6 @@
 import Script from "next/script";
 import "@/roi/roi.css";
+import "@/roi/landing.css";
 import { MARKUP } from "@/roi/markup";
 
 // Phase 1: the approved prototype (reference/prototype-v13.html), served as is.

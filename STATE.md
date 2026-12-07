@@ -2,6 +2,15 @@
 
 Read this at the start of every session. Update it before you finish.
 
+## December 7, 2026: landing page (branch claude/landing-page; NOT live, merge only on Melissa's "merge")
+- No working code now shows a landing page in place of the bare waitlist: headline, sample map (barrier names blurred), invite-code box, "Why it's invite only", Request an invite form, counter in the header. Copy approved by Melissa in the landing-page thread (preview artifact Gv46fmVZ1Z6xjomF5mAfxF). Markup lives in public/roi/engine.js (LD_HTML, waitlist()); styles in src/roi/landing.css, all scoped to #landing / #ld-*.
+- Code expiry (R5, changed on Melissa's instruction Dec 7): the later of 14 days and end of January 9, 2027 Mountain (2027-01-10T07:00Z). Acceptance H3 and H9 updated to that rule; rules tests use T0 after the floor, so unchanged.
+- Request form: waitlist rows now hold first_name, last_name, role, leads_ai, roi_owner, why, via. POST /api/waitlist still accepts the old {email} body. Each request emails the ADMIN_EMAIL owners (best effort, reply-to the requester).
+- Counter: GET /api/invites-left = 25 minus codes tagged first25 at issue ({left, open}; open false after Dec 18 Mountain; {left:null} on error and the number hides). Admin Codes tab has a "First 25" tick box (off by default) and shows how many are left; new Invite requests tab (GET /api/admin/requests).
+- Migration 20261207000003_landing.sql (waitlist columns, invites.first25) NOT applied. Must be applied before merge, or the counter shows no number and requests save email only (the store falls back).
+- Tests LP1 to LP12 in tests/rules/landing.test.js. Rules suite 130/131; the one failure is the pre-existing required-env "live list" test, which fails the same way on main in this container.
+- Not done: voice does not speak the landing page; tests LP6 to LP8 mock the counter route, so they don't depend on the date.
+
 ## December 7, 2026: own admin logins (branch claude/project-thread-1itj41; Melissa chose "Own logins, managed in the panel")
 - Several admins, each with their own email and password (table admins; admin_resets now per admin with purpose reset|invite). Migration 20261207000002_admins.sql drops the empty single-row admin_password and adds invites.issued_by.
 - ADMIN_EMAIL = owner address(es), comma-separated allowed. An owner's account is created at their first "Forgot password?". Owners can't be removed in the panel; nobody removes themselves or the last admin.
