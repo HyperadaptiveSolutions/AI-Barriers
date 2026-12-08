@@ -30,7 +30,8 @@ async function api(pathname, { body, admin = false, cookie } = {}) {
   return { status: res.status, json, cookie: set.map(c => c.split(';')[0]).join('; ') || cookie };
 }
 async function freshCode(issuedAt) {
-  const r = await api('/api/admin/invites', { admin: true, body: issuedAt ? { count: 1, note: 'ci', issuedAt: new Date(issuedAt).toISOString() } : { count: 1, note: 'ci' } }); // 'ci' lets the admin panel hide test codes
+  // payExempt (Dec 8): test codes skip the $75 so the walks run; P1 below checks that an ordinary code pays.
+  const r = await api('/api/admin/invites', { admin: true, body: issuedAt ? { count: 1, note: 'ci', payExempt: true, issuedAt: new Date(issuedAt).toISOString() } : { count: 1, note: 'ci', payExempt: true } }); // 'ci' lets the admin panel hide test codes
   assert.equal(r.status, 200, 'admin issue failed: ' + JSON.stringify(r.json)); return r.json.codes[0];
 }
 
@@ -179,7 +180,10 @@ const person = (name) => ({ firstName: name, email: name.toLowerCase() + '@examp
 // One full run through the API: start with the code, then reach the map. Returns the redeem reply.
 async function apiRun(code, who = person('Dana')) {
   const s = await api('/api/invite/start', { body: { code } }); assert.equal(s.json.ok, true, 'start refused: ' + JSON.stringify(s.json));
-  return api('/api/invite/redeem', { body: who, cookie: s.cookie });
+  const r = await api('/api/invite/redeem', { body: who, cookie: s.cookie });
+  // Dec 8: the two new codes are peer invites, which pay $75 when payments are on. Make them free so tests can start them.
+  if (r.json.ok && Array.isArray(r.json.codes)) for (const c of r.json.codes) await api('/api/admin/pay-exempt', { admin: true, body: { code: c, exempt: true } });
+  return r;
 }
 test('H2 a code is spent after one completed run', { skip: live }, async () => {
   const code = await freshCode();
@@ -317,6 +321,17 @@ test('H15 no partner slug, partner name or session label appears in participant-
   const opening = await p.locator('body').innerText(); await p.close(); clean('the opening screen on a hop-1 code', opening);
 });
 // H16 is H1 to H8 above, unchanged, run in the same suite.
+
+// ---------- $75 checkout (Melissa, Dec 8). Only where payments are on (Stripe configured). ----------
+test('P1 with payments on, an ordinary code shows checkout and opens no run; marked free, it starts', { skip: live }, async () => {
+  const h = (await api('/api/health')).json; if (!h.payments) return;
+  const r = await api('/api/admin/invites', { admin: true, body: { count: 1, note: 'ci' } }); const code = r.json.codes[0];
+  const s = await api('/api/invite/start', { body: { code } }); assert.equal(s.json.ok, false); assert.equal(s.json.reason, 'payment_required');
+  const p = await browser.newPage({ viewport: { width: 1280, height: 860 } }); await p.goto(withQuery(pageUrl, 'invite=' + code)); await p.waitForTimeout(1500);
+  const t = await p.locator('body').innerText(); await p.close(); assert.match(t, /Pay \$75 and start/); assert.match(t, /\$1,075 value, \$75 for this first group/);
+  await api('/api/admin/pay-exempt', { admin: true, body: { code, exempt: true } });
+  assert.equal((await api('/api/invite/start', { body: { code } })).json.ok, true);
+});
 
 // ---------- I. Capture and delivery (phase 4). Written before the code. ----------
 const BKEYS = ['governance', 'connectivity', 'coordination', 'literacy', 'process'];

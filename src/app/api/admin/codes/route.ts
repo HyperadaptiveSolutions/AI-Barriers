@@ -18,7 +18,7 @@ export async function GET(req: Request): Promise<Response> {
       code: c.code, issued_at: c.issued_at, expires_at: c.expires_at, note: c.note ?? null, dev: !!c.dev,
       status: c.spent_at ? "used" : Date.parse(c.expires_at) <= now ? "expired" : "unused",
       spent_at: c.spent_at, used_by: c.spent_by ? who[c.spent_by] ?? null : null, from: c.owner ? who[c.owner] ?? null : null,
-      partner: c.source_partner ?? null, hop: c.partner_hop ?? null, session: c.session_label ?? null, issued_by: c.issued_by ?? null, first25: c.first25 === true,
+      partner: c.source_partner ?? null, hop: c.partner_hop ?? null, session: c.session_label ?? null, issued_by: c.issued_by ?? null, first25: c.first25 === true, pay_exempt: c.pay_exempt === true, rerun: !!c.rerun_of,
     })),
   });
 }

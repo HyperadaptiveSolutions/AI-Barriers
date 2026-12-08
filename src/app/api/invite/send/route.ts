@@ -23,16 +23,16 @@ export async function POST(req: Request) {
   if (!first) return json({ ok: false, reason: "first_name" }, 400);
   const p = parseInviteEmails(b, typeof b?.own === "string" ? b.own : "");
   if (!p.ok) return json(p, 400);
-  const codes = (await store().listOwned(s.person)).filter((i) => !i.spent_at).map((i) => i.code);
+  const codes = (await store().listOwned(s.person)).filter((i) => !i.spent_at);
   await setShowName(store(), s.person, true);
   const origin = new URL(req.url).origin;
   let sent = 0;
   for (const [i, to] of p.emails.entries()) {
-    const code = codes[i];
-    if (!code) break;
+    const inv = codes[i];
+    if (!inv) break;
     if (!sendable(to)) continue; // test addresses: accepted, never sent
     if (!(await take(counter(), "invite-email", inviteEmailRules({ run: s.run, cap: env.emailDailyCap }))).ok) break;
-    const r = await sendEmail({ ...inviteEmail({ to, first, last, link: `${origin}/?invite=${code}` }), ...(env.replyTo ? { reply_to: env.replyTo } : {}) });
+    const r = await sendEmail({ ...inviteEmail({ to, first, last, link: `${origin}/?invite=${inv.code}`, expires_at: inv.expires_at }), ...(env.replyTo ? { reply_to: env.replyTo } : {}) });
     if ("id" in r) sent++;
   }
   return json({ ok: true, sent });

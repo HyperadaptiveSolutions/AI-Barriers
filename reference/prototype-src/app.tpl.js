@@ -229,7 +229,7 @@ function opening() {
   RUN++; S = fresh(); G = freshG(); DAYS = 90; $("days").textContent = "90"; PL = null; setVoice(true); layout(false); $("restart").hidden = true; $("line").hidden = true; $("stage").hidden = false;
   put(); $("controls").replaceChildren(); $("controls").className = "controls"; setWeb(); $("about").hidden = false;
   caption("", "You bought the licenses and the pilots look good. So where's the return?", [],
-    "Take six minutes. You'll see where AI stalls in a company like yours and what clears it. You leave with a one-page map you can take to your leadership team.", true);
+    "Take 15 minutes. You'll see where AI stalls in a company like yours and what clears it. You leave with a one-page map you can take to your leadership team.", true);
   start(async () => {
     await next("Start"); $("restart").hidden = false; $("about").hidden = true;
     caption("The setup", STORY);

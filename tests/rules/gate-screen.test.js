@@ -47,3 +47,10 @@ test('the inviter name shows only when the server sends it', async () => {
   const yes = await openWith({ ok: true, inviter: 'Marisol' }); assert.match(yes.text, /Marisol invited you/i);
   const no = await openWith({ ok: true, inviter: null }); assert.ok(no.start, 'positive control: opening rendered'); assert.doesNotMatch(no.text, /invited you/i);
 });
+
+// Dec 8: a code that still needs its $75 shows checkout, never the run and never the waitlist.
+test('a code that needs payment shows checkout: no Start, no waitlist', async () => {
+  const r = await openWith({ ok: false, reason: 'payment_required', inviter: null });
+  assert.equal(r.sent.length, 1, 'positive control: the code was checked');
+  assert.ok(!r.start, 'no Start'); assert.ok(!r.email, 'no waitlist'); assert.match(r.text, /Pay \$75 and start/);
+});

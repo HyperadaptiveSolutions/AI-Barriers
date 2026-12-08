@@ -1,10 +1,55 @@
 {
   "_comment": "R4. Single source for copy that must never reach an executive's screen. Read by scripts/content-lint.mjs.",
   "words": [
-    { "pattern": "headwind", "flags": "i", "rule": "headwind", "detail": "say \"barriers\", never \"headwinds\"" },
-    { "pattern": "—", "flags": "", "rule": "em dash", "detail": "no em dashes" }
+    {
+      "pattern": "headwind",
+      "flags": "i",
+      "rule": "headwind",
+      "detail": "say \"barriers\", never \"headwinds\""
+    },
+    {
+      "pattern": "—",
+      "flags": "",
+      "rule": "em dash",
+      "detail": "no em dashes"
+    },
+    {
+      "pattern": "six minutes|12 minutes|12-minute|twelve minutes",
+      "flags": "i",
+      "rule": "run length",
+      "detail": "the run is 15 minutes everywhere (Melissa, Dec 8)"
+    },
+    {
+      "pattern": "20 minutes with me|Book 30 minutes with Melissa|Go deeper in 40 minutes",
+      "flags": "",
+      "rule": "debrief",
+      "detail": "say \"30-minute debrief\" with Melissa and Liza (Melissa, Dec 8)"
+    },
+    {
+      "pattern": "clarity session",
+      "flags": "i",
+      "rule": "clarity session",
+      "detail": "Melissa: never \"Clarity Session\""
+    },
+    {
+      "pattern": "request a seat",
+      "flags": "i",
+      "rule": "request a seat",
+      "detail": "Melissa: \"Request an invite\", never \"request a seat\""
+    },
+    {
+      "pattern": "good for 14 days:",
+      "flags": "",
+      "rule": "invite expiry",
+      "detail": "name the codes' real last day (first-group codes run to January 9)"
+    }
   ],
-  "names": ["Greenfield", "GE Appliances", "Keypath", "Paymentology"],
+  "names": [
+    "Greenfield",
+    "GE Appliances",
+    "Keypath",
+    "Paymentology"
+  ],
   "modelGraphic": "model.webp",
   "modelCredit": "© 2026 Melissa M. Reeve. Licensed CC BY 4.0"
 }

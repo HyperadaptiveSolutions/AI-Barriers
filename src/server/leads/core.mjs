@@ -1,8 +1,9 @@
 // Phase 4: capture and delivery. Pure logic, no I/O, so the rule tests can run it directly.
 import { CONTENT } from "../sorter/content.generated.mjs";
+import { FROM, DEBRIEF_UNTIL, P, H, BTN, LINKS, RAW, esc, layout, dayOf } from "../emails/core.mjs";
 
 export const BOOK_URL = "https://cal.com/melissa.m.reeve/roi-map";
-export const FROM = "Melissa M. Reeve <map@notification.hyperadaptive.solutions>";
+export { FROM };
 export const STRUCTURES = ["AI Councils", "AI Leads", "AI Activation Hubs", "AI Knowledge Engine"];
 const EMAIL_RE = /^[^\s@<>",;]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
 
@@ -37,18 +38,18 @@ export function bookingUrl({ first_name = "", last_name = "", email = "" } = {})
   return u.toString();
 }
 
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const joinNames = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
 
 /** The subject line, Melissa's copy (Dec 6). */
 export const subjectFor = (lead) => `${lead.first_name}, your map: where your AI return is stuck`;
 
 /**
- * The map email, Melissa's copy (Dec 6), followed by the map itself.
+ * The map email, rebuilt Dec 8 (Melissa): branded HTML in sections, the map attached as a PDF by the
+ * route, and a plain-text version that still carries the full map text, so the email matches the screen (I2).
  * A sentence whose blank would be empty is left out: no barriers hit, no first move typed, no invites issued.
- * The map text is the browser's own mapText(), so the email matches the screen (I2).
+ * invites: links, or { url, expires_at } so the P.S. names the real last day (first-group codes run to January 9).
  */
-export function mapEmail(lead, { invites = [] } = {}) {
+export function mapEmail(lead, { invites = [], pdf = false } = {}) {
   const link = bookingUrl(lead);
   const names = lead.barriers.map((h) => CONTENT.BAR[h].toLowerCase());
   const n = names.length;
@@ -56,29 +57,27 @@ export function mapEmail(lead, { invites = [] } = {}) {
   const held = n ? `Your return got held up in ${n} ${n === 1 ? "place" : "places"}: ${joinNames(names)}.` : "";
   const said = move ? `You said you'd start with “${move}.”` : "";
   const p2 = [held, said].filter(Boolean).join(" ");
-  const ps = invites.length ? `P.S. This is invite-only for now. You get two invites, good for 14 days:` : "";
+  const inv = invites.map((x) => (typeof x === "string" ? { url: x, expires_at: null } : x));
+  const last = inv.map((x) => x.expires_at).filter(Boolean).sort()[0];
+  const ps = inv.length ? `P.S. This is invite-only for now. You get two invites, ${last ? "good through " + dayOf(last) : "good for 14 days"}:` : "";
 
+  const blocks = [
+    P(`Hi ${lead.first_name},`),
+    P(pdf ? "Here's your map, as promised. It's attached as a PDF." : "Here's your map, as promised."),
+    p2 ? H("Where your return is stuck.", p2) : null,
+    H("Your 30-minute debrief.", `Liza Ridgway and I will go through your map with you, finish your board slide in your words and pressure-test your first move. Book any time through ${DEBRIEF_UNTIL}.`),
+    BTN("Book your 30-minute debrief", link),
+    H("Share it.", "Share it with your leadership team. They'll have their own read on which barrier is the biggest."),
+    H("In 45 days.", "I'll send you a link to run it again, so you can see whether the barrier moved."),
+  ];
+  // Without the PDF (it failed to render), the HTML carries the map as text, as the email always did before.
+  const asText = pdf ? null : RAW(`<pre style="white-space:pre-wrap;font:14px/1.6 Arial,sans-serif;border-top:1px solid #E7E0F0;padding-top:16px;margin:24px 0 0">${esc(lead.map_text)}</pre>`, "");
+  const { html } = layout([...blocks, P("Melissa"), ps ? LINKS(ps, inv.map((x) => x.url)) : null, asText], { preheader: p2 || "Your map is attached.", sign: false });
+  // Plain text: the same sections, then the sign-off and P.S., then the whole map.
   const text = [
-    `Hi ${lead.first_name},`, "",
-    "Here's your map, as promised.", "",
-    ...(p2 ? [p2, ""] : []),
-    "Share it with your leadership team. They'll have their own read on which barrier is the biggest.", "",
-    "Want to pressure-test that first move? Grab 30 minutes with me. Bring the map.", "",
-    `Book 30 minutes with Melissa: ${link}`, "",
-    ...(ps ? [ps, ...invites, ""] : []),
-    "Melissa", "",
-    "----------", "",
-    lead.map_text, "",
-  ].join("\n");
-
-  const P = (t) => `<p style="margin:0 0 16px">${t}</p>`;
-  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#fff;color:#1A1228;font:15px/1.6 Arial,sans-serif"><div style="max-width:640px;margin:0 auto">` +
-    P(`Hi ${esc(lead.first_name)},`) + P("Here's your map, as promised.") + (p2 ? P(esc(p2)) : "") +
-    P("Share it with your leadership team. They'll have their own read on which barrier is the biggest.") +
-    P("Want to pressure-test that first move? Grab 30 minutes with me. Bring the map.") +
-    `<p style="margin:0 0 24px"><a href="${esc(link)}" style="display:inline-block;background:#4628d1;color:#fff;text-decoration:none;padding:12px 20px;border-radius:6px;font-weight:bold">Book 30 minutes with Melissa</a></p>` +
-    (ps ? P(esc(ps) + invites.map((u) => `<br><a href="${esc(u)}">${esc(u)}</a>`).join("")) : "") +
-    P("Melissa") +
-    `<pre style="white-space:pre-wrap;font:15px/1.6 Arial,sans-serif;border-top:1px solid #ddd;padding-top:16px;margin-top:24px">${esc(lead.map_text)}</pre></div></body></html>`;
+    ...blocks.filter(Boolean).map((b) => b.text), "Melissa",
+    ...(ps ? [[ps, ...inv.map((x) => x.url)].join("\n")] : []),
+    "----------", lead.map_text, "",
+  ].join("\n\n");
   return { from: FROM, to: [lead.email], subject: subjectFor(lead), text, html };
 }

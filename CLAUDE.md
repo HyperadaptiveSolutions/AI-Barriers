@@ -4,7 +4,7 @@ This file governs every session in this repository. Read it before writing code.
 
 ## What this is
 
-"Finding the ROI in AI": a 12-minute staged simulation for executives. They answer three questions about their AI rollout, their ROI number and their AI strategy. The app shows which of five barriers (governance, connectivity, coordination, literacy, process reinvention) are holding up their return, tells the PC story, introduces the Hyperadaptive Model and its four support structures one at a time, and ends with a map they can take to their board. It is a lead-in to paid work with Hyperadaptive Solutions.
+"Finding the ROI in AI": a 15-minute staged simulation for executives. They answer three questions about their AI rollout, their ROI number and their AI strategy. The app shows which of five barriers (governance, connectivity, coordination, literacy, process reinvention) are holding up their return, tells the PC story, introduces the Hyperadaptive Model and its four support structures one at a time, and ends with a map they can take to their board. It is a lead-in to paid work with Hyperadaptive Solutions.
 
 One simulation, four formats. **Version 1 builds format 1 only.**
 
@@ -72,7 +72,12 @@ Every participant-facing line comes from `reference/prototype-src/app.tpl.js`. D
 - No valid invite code: a waitlist screen that takes an email. No way to start.
 - A code is checked at session start and spent when the executive reaches the map. An abandoned run leaves it unspent.
 - Reaching the map issues exactly two new codes tied to that person.
-- A code expires 14 days after it is issued.
+- A code expires 14 days after it is issued (first-group codes: the later of that and the end of January 9, 2027, Mountain; Melissa, Dec 7).
+- $75 for the first group (Melissa, December 8, 2026). Tests P1 to P14 (tests/rules/checkout.test.js) and acceptance P1.
+  - Payment is on only when STRIPE_SECRET_KEY is set. A code that needs payment opens no run: the screen shows checkout, and redeem refuses it too.
+  - Skips payment: dev codes, codes marked pay_exempt (admin "No payment (partner or comp)"), partner codes at hop 0 and hop 1, and 45-day re-run codes. Approved requests and peer invites pay.
+  - A payment is one row per Stripe Checkout Session (payments table), written by the webhook or the return page, whichever is first.
+- 45-day re-run (Melissa, December 8, 2026). Tests X1 to X7. A daily cron emails each first run one free code 45 days later; the new map shows the first next to it. A re-run issues no new invites.
 - The invitee sees "<first name> invited you" only when the inviter said yes. Since Dec 6 that yes is choosing to send invites from the email screen; the map has no invite panel (Melissa).
 - Every run records who invited whom.
 - Codes use the restricted alphabet from `terrain-read` (no O, no 0, no I, no 1). A code typed in lowercase works.

@@ -1,0 +1,12 @@
+type Mail = { from: string; to: string[]; subject: string; text: string; html: string };
+export const SITE: string;
+export const FROM: string;
+export const DEBRIEF_UNTIL: string;
+export const VALUE: [string, number][];
+export const PRICE: number;
+export const VALUE_LINE: string;
+export function dayOf(iso: string): string;
+export function requestConfirmEmail(a: { email: string; first_name?: string | null }): Mail;
+export function approvalEmail(a: { email: string; first_name?: string | null; code: string; link: string; expires_at: string; payExempt: boolean }): Mail;
+export function rerunEmail(a: { email: string; first_name: string; first_move?: string; link: string }): Mail;
+export function paymentNotice(a: { to: string[]; name?: string | null; email?: string | null; code: string; amount: number }): Mail;

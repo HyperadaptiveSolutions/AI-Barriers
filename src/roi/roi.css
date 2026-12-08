@@ -217,3 +217,12 @@ button { cursor: pointer; }
 .map .bookp { margin-top: 14px; } .map a.book { display: inline-flex; }
 .map .share .post { margin: 6px 0 10px; } .map .share .acts { flex-wrap: wrap; }
 .map .q a { color: var(--act); font-weight: 600; }
+/* Dec 8: checkout card, and the re-run's then-and-now table. */
+.card .value h3 { margin: 0 0 10px; color: var(--deep); }
+.card .vlist { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.card .vlist li { display: flex; justify-content: space-between; gap: 16px; color: var(--text); } .card .vlist b { white-space: nowrap; }
+.card .vline { font-weight: 800; color: var(--deep); margin: 0 0 16px; }
+.cmp2 { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 1rem; }
+.cmp2 th, .cmp2 td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+.cmp2 thead th { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.cmp2 td[data-s="held"] { color: #B4235F; font-weight: 700; } .cmp2 td[data-s="clear"] { color: #1F7A4D; font-weight: 700; }
