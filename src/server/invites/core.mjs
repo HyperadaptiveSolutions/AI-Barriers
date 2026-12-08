@@ -18,6 +18,14 @@ export function expiresAt(issuedAt) {
 
 const ORDINARY = Object.freeze({ source_partner: null, partner_hop: null, session_label: null });
 
+/** $75 for the first group (Melissa, Dec 8). A code needs payment unless it is a dev code,
+ * is marked pay_exempt (partner, comp or re-run), or a payment is recorded against it.
+ * opts.payments is false until Stripe is configured, so nothing changes before then. */
+export async function needsPayment(store, inv, opts = {}) {
+  if (opts.payments !== true || !inv || inv.dev || inv.pay_exempt === true) return false;
+  return !(await store.isPaid(inv.code));
+}
+
 function freshInvites(owner, now, n, rand, tag = ORDINARY) {
   const issued = new Date(now).toISOString();
   const codes = new Set();
@@ -31,7 +39,8 @@ function freshInvites(owner, now, n, rand, tag = ORDINARY) {
  * The session label is stored only, and travels with the partner to hop 1.
  */
 export function nextTag(inv) {
-  if (inv && inv.source_partner && inv.partner_hop === 0) return { source_partner: inv.source_partner, partner_hop: 1, session_label: inv.session_label ?? null };
+  // Partner codes skip the $75 (Melissa, Dec 8), at hop 1 as well as hop 0.
+  if (inv && inv.source_partner && inv.partner_hop === 0) return { source_partner: inv.source_partner, partner_hop: 1, session_label: inv.session_label ?? null, pay_exempt: true };
   return ORDINARY;
 }
 
@@ -57,7 +66,7 @@ export async function guardedStart(store, raw, visitor, now = Date.now(), opts =
   const since = new Date(now - GUESS_WINDOW_MIN * 60 * 1000).toISOString();
   if (visitor && (await store.countFailures(visitor, since)) >= GUESS_LIMIT) return { ok: false, reason: "too_many" };
   const r = await startRun(store, raw, now, opts);
-  if (!r.ok && visitor) await store.recordFailure(visitor, new Date(now).toISOString());
+  if (!r.ok && r.reason !== "payment_required" && visitor) await store.recordFailure(visitor, new Date(now).toISOString());
   return r;
 }
 
@@ -77,9 +86,11 @@ export async function startRun(store, raw, now = Date.now(), opts = {}) {
     const p = await store.getPerson(inv.owner);
     if (p && p.show_name === true) inviter = p.first_name;
   }
+  // No run (and no run cookie) until the code is paid for: the sorter and the map stay out of reach.
+  if (await needsPayment(store, inv, opts)) return { ok: false, reason: "payment_required", code, inviter };
   const runId = randomUUID();
   await store.insertRun({ id: runId, code, invited_by: inv.owner, started_at: new Date(now).toISOString(), completed_at: null, person_id: null });
-  return { ok: true, code, runId, inviter };
+  return { ok: true, code, runId, inviter, rerunOf: inv.rerun_of ?? null };
 }
 
 /**
@@ -97,10 +108,13 @@ export async function completeRun(store, { runId, code: raw, firstName, email },
   const inv = await store.getInvite(code);
   const why = refusal(inv, now, opts);
   if (why) return { ok: false, reason: why };
+  if (await needsPayment(store, inv, opts)) return { ok: false, reason: "payment_required" };
+  // A 45-day re-run (Melissa, Dec 8) issues no new invites, so re-runs never loop.
+  const perRun = inv.rerun_of ? 0 : NEW_CODES_PER_RUN;
   const personId = randomUUID();
   const at = new Date(now).toISOString();
   for (let attempt = 0; attempt < 3; attempt++) {
-    const invites = freshInvites(personId, now, NEW_CODES_PER_RUN, rand, nextTag(inv));
+    const invites = freshInvites(personId, now, perRun, rand, nextTag(inv));
     const r = await store.completeRun({
       runId: typeof runId === "string" ? runId : null,
       code,
@@ -154,13 +168,13 @@ export function cleanNote(v) {
 // issuedBy: the admin's email when issued from the panel (Dec 7); null from a script or ADMIN_SECRET.
 const byOf = (v) => (typeof v === "string" && v.trim() ? v.trim().toLowerCase().slice(0, 200) : null);
 export async function issueCodes(store, count, now = Date.now(), rand, note = null, issuedBy = null, opts = {}) {
-  const f25 = opts && opts.first25 === true;
+  const f25 = opts && opts.first25 === true, exempt = opts && opts.payExempt === true;
   const n = Number.isInteger(count) && count >= 1 && count <= 200 ? count : 0;
   if (!n) return { ok: false, reason: "count" };
   const nt = cleanNote(note);
   for (let attempt = 0; attempt < 3; attempt++) {
     const by = byOf(issuedBy);
-    const invites = freshInvites(null, now, n, rand).map((i) => ({ ...i, ...(nt ? { note: nt } : {}), ...(by ? { issued_by: by } : {}), ...(f25 ? { first25: true } : {}) }));
+    const invites = freshInvites(null, now, n, rand).map((i) => ({ ...i, ...(nt ? { note: nt } : {}), ...(by ? { issued_by: by } : {}), ...(f25 ? { first25: true } : {}), ...(exempt ? { pay_exempt: true } : {}) }));
     if ((await store.insertInvites(invites)) === "ok") return { ok: true, codes: invites.map((i) => i.code) };
   }
   return { ok: false, reason: "busy" };
@@ -188,7 +202,7 @@ export async function issuePartnerBatch(store, { partner, session, count, issued
   if (typeof partner !== "string" || !PARTNER_SLUG.test(partner) || !(await store.getPartner(partner))) return { ok: false, reason: "partner" };
   for (let attempt = 0; attempt < 3; attempt++) {
     const by = byOf(issuedBy);
-    const invites = freshInvites(null, now, count, rand, { source_partner: partner, partner_hop: 0, session_label: label, ...(by ? { issued_by: by } : {}) });
+    const invites = freshInvites(null, now, count, rand, { source_partner: partner, partner_hop: 0, session_label: label, pay_exempt: true, ...(by ? { issued_by: by } : {}) });
     if ((await store.insertInvites(invites)) === "ok") return { ok: true, codes: invites.map((i) => i.code) };
   }
   return { ok: false, reason: "busy" };
@@ -199,4 +213,55 @@ export async function partnerOf(store, raw) {
   if (!isWellFormed(raw)) return null;
   const inv = await store.getInvite(normalizeCode(raw));
   return (inv && inv.source_partner) || null;
+}
+
+// ---- Invite requests and payment (Melissa, Dec 8).
+
+/** Approve a request from the landing page: one First 25 code, noted with their name, and the row marked approved. */
+export async function approveRequest(store, { email, payExempt = false, issuedBy = null } = {}, now = Date.now(), rand) {
+  const mail = typeof email === "string" ? email.trim().slice(0, 200) : "";
+  if (!EMAIL.test(mail)) return { ok: false, reason: "email" };
+  const row = await store.findWaitlist(mail);
+  if (!row) return { ok: false, reason: "unknown" };
+  if (row.approved_code) return { ok: false, reason: "already", code: row.approved_code, row };
+  const note = "Request: " + ([row.first_name, row.last_name].filter(Boolean).join(" ") || mail);
+  const r = await issueCodes(store, 1, now, rand, note, issuedBy, { first25: true, payExempt: payExempt === true });
+  if (!r.ok) return r;
+  const code = r.codes[0];
+  await store.markApproved(mail, code, new Date(now).toISOString());
+  return { ok: true, code, row, expires_at: expiresAt(new Date(now).toISOString()), payExempt: payExempt === true };
+}
+
+/** Admin flag: this code skips payment (partner or comp), or no longer does. */
+export async function setPayExempt(store, raw, exempt) {
+  if (!isWellFormed(raw) || typeof exempt !== "boolean") return { ok: false, reason: "bad_request" };
+  const done = await store.setPayExempt(normalizeCode(raw), exempt);
+  return done ? { ok: true } : { ok: false, reason: "unknown" };
+}
+
+/** A code that can be paid for right now: well formed, usable, and not already paid or exempt. */
+export async function payableCode(store, raw, now = Date.now(), opts = {}) {
+  if (!isWellFormed(raw)) return { ok: false, reason: "invalid" };
+  const code = normalizeCode(raw);
+  const inv = await store.getInvite(code);
+  const why = refusal(inv, now, opts);
+  if (why) return { ok: false, reason: why };
+  if (!(await needsPayment(store, inv, { ...opts, payments: true }))) return { ok: false, reason: "not_needed" };
+  return { ok: true, code, invite: inv };
+}
+
+/** Record a paid Checkout Session once. "new" the first time, "known" after (webhook and return page both call this). */
+export async function recordPayment(store, p) {
+  if (!p || typeof p.session_id !== "string" || !isWellFormed(p.code)) return "bad";
+  return store.insertPayment({ ...p, code: normalizeCode(p.code) });
+}
+
+/** The 45-day re-run (Melissa, Dec 8): one free code tied to the lead it re-runs. It issues no invites at the map. */
+export async function issueRerunCode(store, leadId, now = Date.now(), rand) {
+  if (typeof leadId !== "string" || !leadId) return { ok: false, reason: "lead" };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const invites = freshInvites(null, now, 1, rand).map((i) => ({ ...i, note: "45-day re-run", pay_exempt: true, rerun_of: leadId }));
+    if ((await store.insertInvites(invites)) === "ok") return { ok: true, code: invites[0].code, expires_at: invites[0].expires_at };
+  }
+  return { ok: false, reason: "busy" };
 }

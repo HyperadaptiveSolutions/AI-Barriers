@@ -19,6 +19,8 @@ test('the invite email names the sender, carries one link, and comes from Meliss
   assert.match(m.subject, /Dana Reyes/);
   for (const body of [m.text, m.html]) { assert.ok(body.includes('https://x.test/?invite=ABC234'), 'positive control: the link is in the body'); assert.ok(body.includes('Dana')); }
   assert.doesNotMatch(m.text + m.html + m.subject, /headwind|—/i, 'R4 lint: barriers, no em dashes');
+  assert.match(m.text, /15-minute simulation/, 'the run is 15 minutes (Dec 8)');
+  assert.match(E.inviteEmail({ to: 'a@co.com', first: 'D', link: 'https://x', expires_at: '2027-01-10T07:00:00.000Z' }).text, /Your link works once, through January 9:/);
 });
 test('the sender\'s name is escaped in the HTML', () => {
   const m = E.inviteEmail({ to: 'a@co.com', first: '<b>Dana</b>', last: '', link: 'https://x.test/?invite=ABC234' });
@@ -54,7 +56,8 @@ const SAMPLE = { by: 'Dana Reyes, Acme', date: 'December 6, 2026', lead: 'Start 
   rows: [{ bar: 'Governance', means: 'Who decides.', items: ['Your rollout. You said: security reviews every request'], cost: 'Six weeks per request.', clear: 'A council that meets twice a month.', called: 'AI Councils', calledUrl: 'https://hyperadaptive.solutions/programs/governance-network', have: '', ex: '' }],
   system: [{ name: 'AI Councils', text: 'Not yet' }], star: '', starNote: 'There isn\'t one people can repeat yet.', open: [], fine: '',
   programs: [{ k: 'Governance', name: 'Governance Network Workshop', href: 'https://hyperadaptive.solutions/programs/governance-network' }, { k: 'Bad', name: 'Evil', href: 'https://evil.test/x' }],
-  book: 'https://cal.com/melissa.m.reeve/roi-map?name=Dana' };
+  book: 'https://cal.com/melissa.m.reeve/roi-map?name=Dana',
+  slide: { line: 'We know where the return is stuck: governance.', move: 'AI Councils. Because approvals wait months.', rows: [{ held: 'Your rollout', barrier: 'Governance', change: 'AI Councils', fix: 'A council that meets twice a month.' }] } };
 test('the map PDF keeps only allowlisted links (Melissa\'s site and calendar)', () => {
   const r = P.parseMap(SAMPLE); assert.equal(r.ok, true);
   assert.deepEqual(r.map.programs.map(x => x.name), ['Governance Network Workshop'], 'a foreign link is dropped');
@@ -69,4 +72,13 @@ test('the map PDF renders: a real PDF, two pages or more, with the links', async
   assert.ok((raw.match(/\/Type \/Page\b/g) || []).length >= 2, 'map page plus the offerings page');
   assert.ok(raw.includes('hyperadaptive.solutions/programs/governance-network'), 'the offering link is in the PDF');
   assert.ok(raw.includes('cal.com/melissa.m.reeve/roi-map'), 'the booking link is in the PDF');
+});
+
+test('the board-ready slide (Dec 8) is page 1: a 16:9 page with the board line, the rows and their first move', async () => {
+  const buf = await P.renderMapPdf(P.parseMap(SAMPLE).map);
+  const raw = buf.toString('latin1');
+  assert.match(raw, /\/MediaBox \[0 0 960 540\]/, 'a 16:9 slide page'); assert.match(raw, /\/MediaBox \[0 0 612 792\]/, 'then Letter map pages');
+  assert.ok(raw.indexOf('[0 0 960 540]') < raw.indexOf('[0 0 612 792]'), 'the slide comes first');
+  const none = (await P.renderMapPdf(P.parseMap({ ...SAMPLE, slide: null }).map)).toString('latin1');
+  assert.doesNotMatch(none, /960 540/, 'no board line, no slide');
 });

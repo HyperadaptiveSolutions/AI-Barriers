@@ -76,7 +76,7 @@ async function open(q = '', { start = { ok: false, reason: 'expired' }, left = {
 test('LP5 no code: the landing page, with the headline, the sample map, a code box and no Start', async () => {
   const { p, sent } = await open();
   const t = await p.locator('main').innerText();
-  assert.match(t, /What's holding up the return on your AI\?/);
+  assert.match(t, /What's stalling the returns on your AI investment\?/);
   assert.match(t, /Your map/); assert.match(t, /Request an invite/);
   assert.ok(await p.locator('#landing input#ld-code').isVisible(), 'code box');
   assert.equal(await p.locator('#controls .btn', { hasText: /^Start$/ }).count(), 0, 'no Start');
@@ -141,6 +141,31 @@ test('LP12 the request form asks her questions, sends every answer, and thanks t
   await p.fill('#ld-ask [name=via]', 'Pat');
   await p.click('#ld-ask button[type=submit]');
   await p.locator('#ld-done').waitFor({ state: 'visible', timeout: 5000 });
+  assert.equal((await p.locator('#ld-done').innerText()).trim(), 'Got it. I reply within 24 hours. Check your inbox for a confirmation.');
   assert.deepEqual(sent.waitlist[0], { email: 'dana@acme.com', first: 'Dana', last: 'Ruiz', role: 'CFO or finance', leads: "Yes, it's mine", roi: 'Yes, to my board or CEO', why: 'Board asked in October.', via: 'Pat' });
+  await p.close();
+});
+
+// Dec 8 (Melissa): her hero copy, the source for the 6%, the value stack, 15 minutes and the 30-minute debrief.
+test('LP13 the hero is her copy, with a source note for the 6%', async () => {
+  const { p } = await open();
+  const t = await p.locator('#landing').innerText();
+  assert.match(t, /The gap between AI and ROI is real, with only 6% of organizations seeing significant bottom-line results\.1? The issue isn't measurement\. It's front line barriers that keep organizations from seeing the return on AI\./);
+  assert.match(t, /This simulation surfaces the specific barriers impacting your organization\. You customize the responses and walk away knowing where your AI integration efforts are hitting blocks and a map of what to change\. All in 15 minutes\./);
+  assert.match(t, /Source: McKinsey, The State of AI 2026\./);
+  await p.close();
+});
+test('LP14 the value stack: five items with their values, and "$1,075 value, $75 for this first group"', async () => {
+  const { p } = await open();
+  const t = await p.locator('#ld-value').innerText();
+  for (const [k, v] of [['Assessment and personalized map', 245], ['30-minute debrief with Melissa and Liza', 450], ['Board-ready slide in your words', 175], ['45-day re-run to see if the barrier moved', 115], ['6-month Hyperadaptive Substack subscription', 90]]) { assert.ok(t.includes(k), k); assert.ok(t.includes('$' + v), k + ' $' + v); }
+  assert.match(t, /\$1,075 value, \$75 for this first group/);
+  await p.close();
+});
+test('LP15 15 minutes and a 30-minute debrief everywhere on the page; no 12 or 20 minutes', async () => {
+  const { p } = await open();
+  const t = await p.locator('#landing').innerText();
+  assert.match(t, /30-minute debrief with me and Liza Ridgway/); assert.match(t, /Run your 15 minutes by then/);
+  assert.doesNotMatch(t, /12 minutes|20 minutes|six minutes|Clarity Session|request a seat/i);
   await p.close();
 });

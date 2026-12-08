@@ -58,6 +58,25 @@ function supabaseStore(): InviteStore {
       return count ?? 0;
     },
     async recordFailure(visitor, at) { await one(db().from("start_failures").insert({ visitor, at })); },
+    async isPaid(code) {
+      const { count, error } = await db().from("payments").select("*", { count: "exact", head: true }).eq("code", code).eq("status", "paid");
+      if (error) throw new Error(error.message);
+      return (count ?? 0) > 0;
+    },
+    async insertPayment(row) {
+      const { error } = await db().from("payments").insert(row);
+      if (!error) return "new";
+      if (error.code === "23505") return "known";
+      throw new Error(error.message);
+    },
+    async setPayExempt(code, exempt) {
+      const rows: unknown = await one(db().from("invites").update({ pay_exempt: exempt }).eq("code", code).select("code"));
+      return Array.isArray(rows) && rows.length === 1;
+    },
+    findWaitlist: (email) => one(db().from("waitlist").select("*").ilike("email", email.replace(/[%_\\]/g, "\\$&")).order("created_at", { ascending: false }).limit(1).maybeSingle()),
+    async markApproved(email, code, at) {
+      await one(db().from("waitlist").update({ approved_code: code, approved_at: at }).ilike("email", email.replace(/[%_\\]/g, "\\$&")).is("approved_code", null));
+    },
   };
 }
 

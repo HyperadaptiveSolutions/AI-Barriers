@@ -5,6 +5,8 @@ import { take, waitlistRules } from "@/server/limits/core.mjs";
 import { counter, visitorOf } from "@/server/limits/store";
 import { env } from "@/server/env";
 import { sendEmail } from "@/server/resend";
+import { requestConfirmEmail } from "@/server/emails/core.mjs";
+import { sendable } from "@/server/leads/core.mjs";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +22,8 @@ export async function POST(req: Request) {
   const r = await joinWaitlist(store(), b && typeof b === "object" ? b : {});
   if (!r.ok) return json(r);
   await notify(r.row).catch(() => {});
+  // Dec 8: the requester gets an automatic "Got it" right away. Best effort, like the note to the owners.
+  if (sendable(r.row.email)) await sendEmail({ ...requestConfirmEmail(r.row), ...(env.replyTo ? { reply_to: env.replyTo } : {}) }).catch(() => {});
   return json({ ok: true });
 }
 
@@ -30,7 +34,7 @@ async function notify(row: Record<string, string | null>) {
     ["Name", [row.first_name, row.last_name].filter(Boolean).join(" ") || null], ["Email", row.email], ["Role", row.role],
     ["Leading an AI initiative", row.leads_ai], ["On the hook for its return", row.roi_owner], ["Why", row.why], ["Who sent them", row.via],
   ];
-  const text = lines.map(([k, v]) => `${k}: ${v ?? "-"}`).join("\n") + "\n\nIssue a First 25 code in the admin panel to say yes.";
-  const html = `<p>${lines.map(([k, v]) => `<b>${esc(k)}:</b> ${esc(v ?? "-")}`).join("<br>")}</p><p>Issue a First 25 code in the admin panel to say yes.</p>`;
+  const text = lines.map(([k, v]) => `${k}: ${v ?? "-"}`).join("\n") + "\n\nApprove it in the admin panel (Invite requests) to send their code.";
+  const html = `<p>${lines.map(([k, v]) => `<b>${esc(k)}:</b> ${esc(v ?? "-")}`).join("<br>")}</p><p>Approve it in the admin panel (Invite requests) to send their code.</p>`;
   await sendEmail({ from: FROM, to, subject: `Invite request: ${row.first_name ?? ""} ${row.last_name ?? ""}`.trim(), text, html, reply_to: row.email ?? undefined });
 }

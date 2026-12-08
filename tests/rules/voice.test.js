@@ -159,8 +159,8 @@ test('the mic: a refused microphone reports not_granted, so the engine hides the
 let base = process.env.BASE_URL, srv;
 test.before(async () => {
   if (base) return;
-  srv = spawn(path.join(ROOT, 'node_modules', '.bin', 'next'), ['start', '-p', '3111'], { cwd: ROOT, stdio: 'ignore', detached: true });
-  base = 'http://localhost:3111';
+  srv = spawn(path.join(ROOT, 'node_modules', '.bin', 'next'), ['start', '-p', '3118'], { cwd: ROOT, stdio: 'ignore', detached: true });
+  base = 'http://localhost:3118';
   for (let i = 0; i < 60; i++) { try { await fetch(base + '/api/health'); return; } catch { await new Promise(r => setTimeout(r, 500)); } }
 });
 test.after(() => { if (srv) process.kill(-srv.pid); });

@@ -2,6 +2,20 @@
 
 Read this at the start of every session. Update it before you finish.
 
+## December 8, 2026: $75 checkout and journey fixes (branch claude/checkout-journey, PR open, NOT merged)
+- Plan and copy approved by Melissa in the "Add $75 checkout and fix journey gaps" thread ("otherwise good to go"); she asked for a real board-ready slide and the debrief rename.
+- Landing: her hero copy (6% reworded to "seeing significant bottom-line results" to match McKinsey's "AI high performers"; source note: McKinsey, The State of AI 2026), "What you get" value stack, 30-minute debrief with Melissa and Liza, 15 minutes.
+- Run: "Take 15 minutes." Checkout screen between a working code and the opening. End screen: one "Book your 30-minute debrief" button; the 40-minute team pitch is gone; share, then "Explore Hyperadaptive programs" below.
+- Emails (src/server/emails/core.mjs): request confirmation, approval with code, branded map email with the PDF attached (P.S. names the real last day), 45-day re-run, payment notice to the owners (with the Substack comp to do by hand). Peer invite email says 15 minutes and the real last day.
+- PDF: page 1 is a 16:9 board slide (board line, held up / barrier / change rows, their first move).
+- Payments: /api/checkout, /api/checkout/confirm, /api/stripe/webhook (signature checked by hand, no SDK). Price by lookup key roi_exec_map_75 (scripts/stripe-setup.mjs). Off until STRIPE_SECRET_KEY is set.
+- Admin: Invite requests tab has Approve (+ "No payment" tick); Codes tab has the "No payment (partner or comp)" tick and a Payment column with a toggle.
+- Re-run: vercel.json cron daily 16:00 UTC -> /api/cron/rerun (CRON_SECRET; production only; links to map.hyperadaptive.solutions).
+- Migrations NOT APPLIED, waiting on Melissa: 20261208000001_payments.sql (marks every existing code pay_exempt), then 20261208000002_rerun.sql. Apply both before merging.
+- Cal.com event roi-map renamed "Debrief: Finding the ROI in AI" (Dec 8). Liza is not a host on it yet.
+- Stripe product NOT created: the Stripe connector can't write (needs a reconnect with write access). scripts/stripe-setup.mjs creates it from a key.
+- Tests: rules 165/165 locally (new: checkout, requests, rerun; updated: leads, invite-email, landing, gate-screen). Test ports de-duplicated (voice and landing both used 3111).
+
 ## December 7, 2026: landing page (PR 1, merged by Melissa 18:23Z; LIVE at map.hyperadaptive.solutions, checked 18:35Z)
 - No working code now shows a landing page in place of the bare waitlist: headline, sample map (barrier names blurred), invite-code box, "Why it's invite only", Request an invite form, counter in the header. Copy approved by Melissa in the landing-page thread (preview artifact Gv46fmVZ1Z6xjomF5mAfxF). Markup lives in public/roi/engine.js (LD_HTML, waitlist()); styles in src/roi/landing.css, all scoped to #landing / #ld-*.
 - Code expiry (R5, changed on Melissa's instruction Dec 7): the later of 14 days and end of January 9, 2027 Mountain (2027-01-10T07:00Z). Acceptance H3 and H9 updated to that rule; rules tests use T0 after the floor, so unchanged.

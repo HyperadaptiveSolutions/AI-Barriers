@@ -526,7 +526,7 @@ function opening() {
   RUN++; S = fresh(); G = freshG(); DAYS = 90; $("days").textContent = "90"; { const c = $("days").closest(".clock"); if (c) c.classList.remove("urgent"); } PL = null; setVoice(true); layout(false); $("restart").hidden = true; $("line").hidden = true; $("stage").hidden = false;
   put(); $("controls").replaceChildren(); $("controls").className = "controls"; setWeb(); $("about").hidden = false;
   caption(INVITER ? INVITER + " invited you" : "", "You bought the licenses and the pilots look good. So where's the return?", [],
-    "Take six minutes. You'll see where AI stalls in a company like yours and what clears it. You leave with a one-page map you can take to your leadership team.", true);
+    "Take 15 minutes. You'll see where AI stalls in a company like yours and what clears it. You leave with a one-page map you can take to your leadership team.", true);
   start(async () => {
     await next("Start"); $("restart").hidden = false; $("about").hidden = true;
     caption("The setup", STORY);
@@ -803,6 +803,7 @@ function showMap0() {
   const m = mapData(), status = el("p", { class: "fine", "aria-live": "polite" }), box = el("div", {});
   $("aside").replaceChildren(el("article", { class: "map" },
     el("div", {}, el("h2", { text: "Your map" }), el("p", { class: "sub", text: [m.by, m.date].filter(Boolean).join(" · ") })),
+    RERUN ? rerunPanel() : null,
     el("div", { class: "lead" }, el("h3", { text: "Where to start" }), el("p", { text: m.lead })),
     m.board ? el("div", { class: "say2" }, el("h3", { text: "What you can tell the board" }), el("p", { text: m.board })) : null,
     m.decision ? el("div", { class: "say2" }, el("h3", { text: "Your first move, in your words" }), el("p", { text: "“" + m.decision + "”" })) : null,
@@ -815,17 +816,16 @@ function showMap0() {
     el("div", {}, el("h3", { text: "Your AI North Star" }), el("p", { text: m.star ? "“" + m.star + "”" : "There isn't one people can repeat yet. That's why every team picks its own direction." }), m.star ? null : el("p", { class: "fine", text: STAR_EX[0] + ". " + STAR_EX[1] })),
     m.open.length ? el("div", {}, el("h3", { text: "Open questions to take back" }), ...m.open.map(q => el("p", { text: q }))) : null,
     (m.handled || m.untested) ? el("p", { class: "fine", text: [m.handled, m.untested].filter(Boolean).join(" ") }) : null,
-    el("div", { class: "lead" }, el("h3", { text: "Go deeper in 40 minutes" }), el("p", { text: "Bring your leadership team and run this together." }),
-      el("ul", { class: "how" }, el("li", { text: "See where your answers differ from your peers'." }), el("li", { text: "Go one level down into a process you own." }), el("li", { text: "Make the first decision in the room and leave with it written down." })),
-      el("p", { class: "fine", text: "Your map is on its way to " + (G.person.email || "your inbox") + ". Want to talk it through? Book a time below." }),
-      el("p", { class: "bookp" }, el("a", { class: "btn primary book", href: bookHref(), target: "_blank", rel: "noopener", text: "Book 30 minutes with Melissa" }))),
-    programsPanel(), sharePanel(),
+    el("div", { class: "lead debrief", id: "debrief" }, el("h3", { text: "Your 30-minute debrief" }),
+      el("p", { text: "Liza Ridgway and I will go through your map with you, finish your board slide in your words and pressure-test your first move. Book any time through January 23." }),
+      el("p", { class: "fine", text: "Your map is on its way to " + (G.person.email || "your inbox") + "." }),
+      el("p", { class: "bookp" }, el("a", { class: "btn primary book", href: bookHref(), target: "_blank", rel: "noopener", text: "Book your 30-minute debrief" }))),
     el("div", { class: "acts" }, pdfButton(m, status),
-      DL ? el("button", { class: "btn primary", type: "button", text: "Save the map", onclick: () => { DL.save({ filename: "roi-map.html", data: "<!doctype html><meta charset=\"utf-8\"><title>Your map: finding the ROI in AI</title><pre style=\"font:15px/1.6 Arial,sans-serif;white-space:pre-wrap;max-width:820px;margin:40px auto;padding:0 20px;color:#1A1228\">" + esc(mapText(m)) + "</pre>" }).then(() => { status.textContent = "Saved."; }).catch(e => { status.textContent = e && e.code === "declined" ? "" : "The map could not be saved from this view. Copy it as text instead."; }); } }) : null,
+      DL ? el("button", { class: "btn", type: "button", text: "Save the map", onclick: () => { DL.save({ filename: "roi-map.html", data: "<!doctype html><meta charset=\"utf-8\"><title>Your map: finding the ROI in AI</title><pre style=\"font:15px/1.6 Arial,sans-serif;white-space:pre-wrap;max-width:820px;margin:40px auto;padding:0 20px;color:#1A1228\">" + esc(mapText(m)) + "</pre>" }).then(() => { status.textContent = "Saved."; }).catch(e => { status.textContent = e && e.code === "declined" ? "" : "The map could not be saved from this view. Copy it as text instead."; }); } }) : null,
       el("button", { class: "btn", type: "button", text: "Copy as text", onclick: () => {
         const t = mapText(m), fallback = () => { const ta = el("textarea", { class: "copybox", readonly: true, "aria-label": "Map as text" }); ta.value = t; box.replaceChildren(ta); ta.select(); status.textContent = "Select and copy the text below."; };
         try { navigator.clipboard.writeText(t).then(() => { status.textContent = "Copied."; }).catch(fallback); } catch (e) { fallback(); } } })),
-    status, box,
+    status, box, sharePanel(), programsPanel(),
     el("p", { class: "fine", text: "This map comes from a staged simulation built on your answers. Built on the Hyperadaptive Model for AI Integration. © 2026 Melissa M. Reeve, licensed CC BY 4.0. hyperadaptive.solutions/model" })));
   try { window.scrollTo(0, 0); } catch (e) {}
 }
@@ -833,7 +833,7 @@ function showMap0() {
 window.__roi = { G: () => G, S: () => S, mapText: () => mapText(mapData()) };
 
 /* ---------- Phase 3: invite gate ---------- */
-let INVITER = null, INVITES = null, REDEEMED = false;
+let INVITER = null, INVITES = null, REDEEMED = false, RERUN = null;
 async function postJSON(url, body) {
   try { const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); return await r.json(); } catch (e) { return { ok: false, reason: "network" }; }
 }
@@ -841,11 +841,50 @@ async function gate() {
   let code = "";
   try { code = new URLSearchParams(location.search).get("invite") || ""; } catch (e) {}
   if (code) {
+    // Back from Stripe (Dec 8): confirm the payment with the server first, then start as usual.
+    let paid = "", canceled = false;
+    try { const q = new URLSearchParams(location.search); paid = q.get("paid") || ""; canceled = q.get("canceled") === "1"; } catch (e) {}
+    if (paid) await postJSON("/api/checkout/confirm", { code, session: paid });
     const r = await postJSON("/api/invite/start", { code });
-    if (r && r.ok === true) { INVITER = typeof r.inviter === "string" && r.inviter ? r.inviter : null; return opening(); }
+    if (r && r.ok === true) {
+      INVITER = typeof r.inviter === "string" && r.inviter ? r.inviter : null;
+      RERUN = r.rerun && Array.isArray(r.rerun.barriers) ? r.rerun : null;
+      return opening();
+    }
+    if (r && r.reason === "payment_required") return checkout(code, typeof r.inviter === "string" && r.inviter ? r.inviter : null, paid ? "slow" : canceled ? "canceled" : "");
     return waitlist(true);
   }
   return waitlist(false);
+}
+/* $75 for the first group (Melissa, Dec 8): what it covers, in her words and order. */
+const VALUE = [["Assessment and personalized map", 245], ["30-minute debrief with Melissa and Liza", 450], ["Board-ready slide in your words", 175], ["45-day re-run to see if the barrier moved", 115], ["6-month Hyperadaptive Substack subscription", 90]];
+const VALUE_LINE = "$1,075 value, $75 for this first group";
+/* Checkout (Dec 8): after the code is approved, before the run starts. Payment unlocks the run. */
+function checkout(code, inviter, note) {
+  INRUN = false; syncGoBack();
+  RUN++; S = fresh(); G = freshG(); layout(false); $("restart").hidden = true; $("line").hidden = true; $("stage").hidden = false; put();
+  caption(inviter ? inviter + " invited you" : "", "One step before you start", [], "", true);
+  const msg = el("p", { class: "fine", id: "paymsg", "aria-live": "polite", text: note === "canceled" ? "No charge made. Your code still works whenever you're ready." : note === "slow" ? "Payment received. It's taking a moment to confirm. Refresh in a minute, or reply to your invite email and I'll sort it out." : "" });
+  const btn = el("button", { class: "btn primary", type: "button", id: "paybtn", text: "Pay $75 and start", onclick: async () => {
+    btn.disabled = true;
+    const r = await postJSON("/api/checkout", { code });
+    if (r && r.ok === true && typeof r.url === "string" && /^https:\/\/checkout\.stripe\.com\//.test(r.url)) { location.href = r.url; return; }
+    btn.disabled = false; msg.textContent = "TODO: copy (checkout didn't open)";
+  } });
+  const c = $("controls"); c.className = "controls card";
+  c.replaceChildren(el("div", { class: "value" }, el("h3", { text: "What you get" }), el("ul", { class: "vlist" }, VALUE.map(([t, v]) => el("li", {}, el("span", { text: t }), el("b", { text: "$" + v })))), el("p", { class: "vline", text: VALUE_LINE })),
+    btn, el("p", { class: "fine", text: "Secure checkout by Stripe. Your run starts as soon as payment goes through." }), msg);
+}
+/* The 45-day re-run (Dec 8): the first map next to this one, barrier by barrier. */
+function rerunPanel() {
+  const then = new Set(RERUN.barriers), now = new Set(BKEYS.filter(h => whats(h).length));
+  const word = h => (h ? "Stalled" : "Clear"), d = new Date(RERUN.date), when = isNaN(d) ? "" : d.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+  const moved = BKEYS.filter(h => then.has(h) && !now.has(h)).map(h => BAR[h].toLowerCase()), stuck = BKEYS.filter(h => then.has(h) && now.has(h)).map(h => BAR[h].toLowerCase());
+  const sum = [moved.length ? "Moved: " + joinNames(moved) + "." : "", stuck.length ? "Still stuck: " + joinNames(stuck) + "." : ""].filter(Boolean).join(" ");
+  return el("div", { class: "lead rerun", id: "rerun" }, el("h3", { text: "Did the barrier move?" }),
+    el("table", { class: "cmp2" }, el("thead", {}, el("tr", {}, el("th", { text: "" }), el("th", { text: when }), el("th", { text: "Today" }))),
+      el("tbody", {}, BKEYS.map(h => el("tr", {}, el("th", { text: BAR[h] }), el("td", { "data-s": then.has(h) ? "held" : "clear", text: word(then.has(h)) }), el("td", { "data-s": now.has(h) ? "held" : "clear", text: word(now.has(h)) }))))),
+    sum ? el("p", { text: sum }) : null);
 }
 /* Landing page (Melissa, Dec 7 2026): in place of the bare waitlist. Copy approved by her in the landing-page thread. */
 const LD_CODE = /^[ACDEFGHJKLMNPQRTUVWXYZ234679]{6}$/; // same alphabet as src/server/invites/code.mjs
@@ -853,9 +892,10 @@ const LD_HTML = `
 <div class="ld-hero">
   <div>
     <p class="ld-kick" id="ld-kick">Invite only. 25 invites, closing Fri, Dec 18.</p>
-    <h1>What's holding up the return on your AI?</h1>
-    <p class="ld-lede">I built this because I keep hearing about the gap between AI and ROI. And the truth is, it's not really a measurement problem. It's a barrier problem. We've identified five barriers that keep organizations from seeing the return on AI.</p>
-    <p class="ld-lede">In 12 minutes, this simulation surfaces the ones in your organization and helps you build a leadership narrative around your next move. So there's no dollar figure at the end. You walk away knowing where your AI integration efforts are hitting blocks and a map of what to change. And you can run it whenever suits you over the break.</p>
+    <h1>What's stalling the returns on your AI investment?</h1>
+    <p class="ld-lede">The gap between AI and ROI is real, with only 6% of organizations seeing significant bottom-line results.<sup><a href="#ld-src" class="ld-ref">1</a></sup> The issue isn't measurement. It's front line barriers that keep organizations from seeing the return on AI.</p>
+    <p class="ld-lede">This simulation surfaces the specific barriers impacting your organization. You customize the responses and walk away knowing where your AI integration efforts are hitting blocks and a map of what to change. All in 15 minutes.</p>
+    <p class="ld-src" id="ld-src">1. Source: McKinsey, The State of AI 2026.</p>
     <form class="ld-card" id="ld-codeform" novalidate>
       <label for="ld-code">Got an invite? Pop your code in here.</label>
       <div class="ld-row"><input id="ld-code" autocomplete="off" maxlength="6" placeholder="ABC234"><button class="ld-btn" type="submit">Let's go</button></div>
@@ -883,15 +923,19 @@ const LD_HTML = `
     <p class="ld-cap">A sample. Yours is built from your own answers.</p>
   </div>
 </div>
+<div class="ld-sec" id="ld-value"><div class="ld-two">
+  <div><h2>What you get</h2><p class="ld-vline">$1,075 value, $75 for this first group</p><p>You pay once, when you start your run.</p></div>
+  <ul class="ld-vlist">${VALUE.map(([t, v]) => `<li><span>${t}</span><b>$${v}</b></li>`).join("")}</ul>
+</div></div>
 <div class="ld-sec"><div class="ld-two">
   <div>
     <h2>Why it's invite only</h2>
-    <p>Two reasons. First, the debrief. Each of the first 25 gets 20 minutes with me or Liza Ridgway, any time through January 23. We finish your board page together and talk through your first move.</p>
+    <p>Two reasons. First, the debrief. Each of the first 25 gets a 30-minute debrief with me and Liza Ridgway, any time through January 23. We finish your board slide together and talk through your first move.</p>
     <p>Second, there's real value here. You're getting a board-level narrative and a clear look at barriers very few people have shone a light on. And we've got data that backs up that these are the barriers.</p>
     <p>Every code in this group works through January 9.</p>
     <div class="ld-sig"><img src="/img/book.webp" alt="Hyperadaptive, the book"><p><b>Melissa Reeve</b>Author of <i>Hyperadaptive</i> (IT Revolution, 2026)</p></div>
   </div>
-  <ul class="ld-dates"><li><b>Dec 18</b>Last day to grab one of the 25</li><li><b>Jan 9</b>Run your 12 minutes by then</li><li><b>Jan 23</b>Last debriefs</li></ul>
+  <ul class="ld-dates"><li><b>Dec 18</b>Last day to grab one of the 25</li><li><b>Jan 9</b>Run your 15 minutes by then</li><li><b>Jan 23</b>Last debriefs</li></ul>
 </div></div>
 <div class="ld-sec" id="ld-request"><div class="ld-two ld-req">
   <div><h2 id="ld-reqtitle">Request an invite</h2><p id="ld-reqlede">We're keeping this first group small so every debrief gets real time with me or Liza. Tell us a little about you and your AI work. I read every request myself and try to get back to you within 24 hours.</p></div>
@@ -905,7 +949,7 @@ const LD_HTML = `
     <label><span>Who sent you here? <span class="ld-opt">(optional)</span></span><input name="via" autocomplete="off"></label>
     <button class="ld-btn" type="submit" id="ld-askbtn">Request an invite</button>
     <p class="ld-msg" id="ld-askmsg" role="status"></p>
-    <p id="ld-done" hidden>Thank you! We're on it.</p>
+    <p id="ld-done" hidden>Got it. I reply within 24 hours. Check your inbox for a confirmation.</p>
   </form>
 </div></div>
 <div class="ld-foot">
@@ -995,7 +1039,7 @@ function sendLead() {
   if (LEAD_SENT || !INVITES) return; LEAD_SENT = true;
   const p = G.person || {}, x = startAt();
   postJSON("/api/lead", { first: p.first || "", last: p.last || "", org: p.org || "", email: p.email || "",
-    barriers: BKEYS.filter(h => whats(h).length), startWith: x ? x.name : "", firstMove: G.decision || "", mapText: mapText(mapData()) });
+    barriers: BKEYS.filter(h => whats(h).length), startWith: x ? x.name : "", firstMove: G.decision || "", mapText: mapText(mapData()), map: pdfData(mapData()) });
 }
 /* Melissa's programs (Dec 6): one link each, titles and labels as on hyperadaptive.solutions/programs. */
 const PROGRAMS = [
@@ -1007,12 +1051,12 @@ const PROGRAMS = [
   ["Private cohort", "Running Hyperadaptive Organizations", "https://hyperadaptive.solutions/class"]
 ];
 function programsPanel() {
-  return el("div", { class: "say2 programs" }, el("h3", { text: "Where should your AI transformation start?" }),
+  return el("div", { class: "say2 programs" }, el("h3", { text: "Explore Hyperadaptive programs" }),
     el("ul", { class: "how" }, PROGRAMS.map(([k, name, href]) => el("li", {}, k + ": ", el("a", { href, target: "_blank", rel: "noopener", text: name })))));
 }
 function sharePanel() {
   // Carries none of their answers and not their name (R6, H5). Melissa's approved card is the starter post (Dec 6).
-  const post = "It took me 12 minutes to see what's holding up our AI return. Worth it. It's invite only, so ask me for a link.";
+  const post = "It took me 15 minutes to see what's holding up our AI return. Worth it. It's invite only, so ask me for a link.";
   const note = el("p", { class: "fine", "aria-live": "polite" }), enc = encodeURIComponent(post);
   const go = (label, href) => el("a", { class: "btn", href, target: "_blank", rel: "noopener", text: label });
   return el("div", { class: "say2 share" }, el("h3", { text: "Share this" }), el("p", { class: "post", text: post }),
@@ -1124,10 +1168,11 @@ function pdfData(m) {
   return { by: m.by, date: m.date, lead: m.lead, board: m.board, decision: m.decision,
     rows: m.rows.map(r => ({ bar: BAR[r.h], means: MEANS[r.h], items: r.items.map(x => x.what.charAt(0).toUpperCase() + x.what.slice(1) + ". " + saidOf(x)), cost: r.cost, clear: r.clear, called: r.called, calledUrl: OFFER[r.called] || "", have: r.have, ex: r.ex ? r.ex[0] + ". " + r.ex[1] : "" })),
     system: m.system.map(x => ({ name: x.name, text: x.text })), star: m.star, starNote: "There isn't one people can repeat yet. That's why every team picks its own direction.",
-    open: m.open, fine: [m.handled, m.untested].filter(Boolean).join(" "), programs: PROGRAMS.map(([k, name, href]) => ({ k, name, href })), book: bookHref() };
+    open: m.open, fine: [m.handled, m.untested].filter(Boolean).join(" "), programs: PROGRAMS.map(([k, name, href]) => ({ k, name, href })), book: bookHref(),
+    slide: m.board ? { line: m.board, move: m.decision, rows: BKEYS.filter(h => whats(h).length).map(h => ({ held: joinNames(whats(h)).replace(/^./, c => c.toUpperCase()), barrier: BAR[h], change: ST[h] ? ST[h].name : "A redesign by the people who do the work", fix: FIX[h] })) } : null };
 }
 function pdfButton(m, status) {
-  return el("button", { class: "btn primary", type: "button", id: "mappdf", text: "Download your map (PDF)", onclick: async () => {
+  return el("button", { class: "btn", type: "button", id: "mappdf", text: "Download your map (PDF)", onclick: async () => {
     status.textContent = "Making your PDF\u2026";
     try {
       const r = await fetch("/api/map/pdf", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(pdfData(m)) });

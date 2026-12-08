@@ -6,8 +6,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toCsv } from "@/admin/csv.mjs";
 
 type Who = { first_name: string; email: string } | null;
-type Code = { code: string; issued_at: string; expires_at: string; note: string | null; dev: boolean; status: "used" | "unused" | "expired"; spent_at: string | null; used_by: Who; from: Who; partner: string | null; hop: number | null; session: string | null; issued_by: string | null; first25?: boolean };
-type Req = { created_at: string; email: string; first_name: string | null; last_name: string | null; role: string | null; leads_ai: string | null; roi_owner: string | null; why: string | null; via: string | null };
+type Code = { code: string; issued_at: string; expires_at: string; note: string | null; dev: boolean; status: "used" | "unused" | "expired"; spent_at: string | null; used_by: Who; from: Who; partner: string | null; hop: number | null; session: string | null; issued_by: string | null; first25?: boolean; pay_exempt?: boolean; rerun?: boolean };
+type Req = { created_at: string; email: string; first_name: string | null; last_name: string | null; role: string | null; leads_ai: string | null; roi_owner: string | null; why: string | null; via: string | null; approved_code?: string | null; approved_at?: string | null };
 type AdminRow = { id: string; email: string; name: string | null; created_at: string; has_password: boolean; owner: boolean };
 type Partner = { slug: string; name: string; created_at: string };
 type Lead = { created_at: string; first_name: string; last_name: string; org: string; email: string; barriers: string[]; start_with: string; first_move: string; partner: string | null; invited_by: Who; code: string | null; email_status: string };
@@ -64,7 +64,7 @@ export default function AdminPanel() {
         <button className="link" onClick={async () => { await call("/api/admin/logout", { method: "POST", json: {} }); setState("out"); }}>Sign out</button>
       </header>
       {tab === "codes" && <Codes codes={hideTest ? codes.filter((c) => !testCode(c)) : codes} reload={load} />}
-      {tab === "requests" && <Requests requests={hideTest ? requests.filter((r) => !isTestEmail(r.email)) : requests} />}
+      {tab === "requests" && <Requests requests={hideTest ? requests.filter((r) => !isTestEmail(r.email)) : requests} reload={load} />}
       {tab === "partners" && <Partners partners={hideTest ? partners.filter((p) => !isTestPartner(p.slug)) : partners} codes={codes} reload={load} />}
       {tab === "leads" && <Leads leads={hideTest ? leads.filter((l) => !testLead(l)) : leads} />}
       {tab === "admins" && <Admins onOut={() => setState("out")} />}
@@ -122,20 +122,20 @@ function Issued({ codes, note }: { codes: string[]; note: string }) {
         <button onClick={async () => { await navigator.clipboard.writeText(links).catch(() => {}); setCopied(true); }}>{copied ? "Copied" : "Copy all links"}</button>
         <button onClick={() => download("codes.csv", toCsv(["code", "link", "note"], codes.map((c) => [c, linkOf(c), note])))}>Download CSV</button>
       </div>
-      <p className="muted">Each link works once and expires in 14 days.</p>
+      <p className="muted">Each link works once. First-group codes run through January 9; after that, 14 days.</p>
     </div>
   );
 }
 
 function Codes({ codes, reload }: { codes: Code[]; reload: () => void }) {
   const [count, setCount] = useState(5), [note, setNote] = useState(""), [err, setErr] = useState("");
-  const [first25, setFirst25] = useState(false);
+  const [first25, setFirst25] = useState(false), [free, setFree] = useState(false);
   const [issued, setIssued] = useState<{ codes: string[]; note: string } | null>(null);
   const [left, setLeft] = useState<number | null>(null);
   useEffect(() => { fetch("/api/invites-left", { cache: "no-store" }).then((r) => r.json()).then((j) => setLeft(typeof j.left === "number" ? j.left : null)).catch(() => {}); }, [codes]);
   const issue = async (e: React.FormEvent) => {
     e.preventDefault(); setErr("");
-    const r = await call("/api/admin/invites", { method: "POST", json: { count, note, first25 } });
+    const r = await call("/api/admin/invites", { method: "POST", json: { count, note, first25, payExempt: free } });
     if (r.status !== 200) { setErr("Couldn't issue codes. Try a number from 1 to 50."); return; }
     setIssued({ codes: r.j.codes, note: note.trim() }); setNote(""); reload();
   };
@@ -147,6 +147,7 @@ function Codes({ codes, reload }: { codes: Code[]; reload: () => void }) {
           <label>How many <input id="adm-count" type="number" min={1} max={50} value={count} onChange={(e) => setCount(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} /></label>
           <label className="grow">Note (only you see it) <input id="adm-note" type="text" maxLength={80} placeholder="Board dinner Jan 8" value={note} onChange={(e) => setNote(e.target.value)} /></label>
           <label className="check"><input id="adm-first25" type="checkbox" checked={first25} onChange={(e) => setFirst25(e.target.checked)} /> First 25 (counts on the landing page)</label>
+          <label className="check"><input id="adm-free" type="checkbox" checked={free} onChange={(e) => setFree(e.target.checked)} /> No payment (partner or comp)</label>
           <button className="primary" type="submit">Issue</button>
         </div>
         {left !== null && <p className="muted">{left} of 25 first-group invites left on the landing page.</p>}
@@ -156,16 +157,25 @@ function Codes({ codes, reload }: { codes: Code[]; reload: () => void }) {
       <Table
         id="adm-codes"
         empty="No codes yet."
-        head={["Code", "Status", "Issued", "Note", "From", "Issued by", "Used by", "Partner"]}
+        head={["Code", "Status", "Issued", "Note", "From", "Issued by", "Used by", "Partner", "Payment"]}
         rows={codes.map((c) => [
           <code key="c">{c.code}</code>, <span key="s" className={"pill " + c.status}>{c.status === "used" ? "Used" : c.status === "expired" ? "Expired" : "Unused"}</span>,
           day(c.issued_at), (c.first25 ? "First 25. " : "") + (c.note || ""), c.from ? `${c.from.first_name} (${c.from.email})` : "Admin", c.from ? "" : c.issued_by || "Admin secret",
           c.used_by ? `${c.used_by.first_name} (${c.used_by.email}), ${day(c.spent_at)}` : "", c.partner ? `${c.partner}${c.session ? ", " + c.session : ""}${c.hop ? " (their invite)" : ""}` : "",
+          c.dev ? "" : <PayCell key="p" c={c} reload={reload} />,
         ])}
-        csv={() => download("all-codes.csv", toCsv(["code", "status", "issued", "expires", "note", "from", "issued by", "used by", "used on", "partner", "session", "hop"], codes.map((c) => [c.code, c.status, c.issued_at, c.expires_at, c.note, c.from?.email, c.from ? null : c.issued_by, c.used_by?.email, c.spent_at, c.partner, c.session, c.hop])))}
+        csv={() => download("all-codes.csv", toCsv(["code", "status", "issued", "expires", "note", "from", "issued by", "used by", "used on", "partner", "session", "hop", "no payment"], codes.map((c) => [c.code, c.status, c.issued_at, c.expires_at, c.note, c.from?.email, c.from ? null : c.issued_by, c.used_by?.email, c.spent_at, c.partner, c.session, c.hop, c.pay_exempt ? "yes" : "no"])))}
       />
     </section>
   );
+}
+
+/** Dec 8: a code pays $75 unless it is marked "No payment" (partner, comp or re-run). One click flips it. */
+function PayCell({ c, reload }: { c: Code; reload: () => void }) {
+  const [busy, setBusy] = useState(false);
+  if (c.rerun) return <span className="muted">Re-run (free)</span>;
+  const flip = async () => { setBusy(true); await call("/api/admin/pay-exempt", { method: "POST", json: { code: c.code, exempt: !c.pay_exempt } }); setBusy(false); reload(); };
+  return <span>{c.pay_exempt ? "No payment " : "$75 "}{c.status === "unused" && <button disabled={busy} onClick={flip}>{c.pay_exempt ? "Charge $75" : "Make free"}</button>}</span>;
 }
 
 function Partners({ partners, codes, reload }: { partners: Partner[]; codes: Code[]; reload: () => void }) {
@@ -211,17 +221,34 @@ function Partners({ partners, codes, reload }: { partners: Partner[]; codes: Cod
   );
 }
 
-function Requests({ requests }: { requests: Req[] }) {
+function Requests({ requests, reload }: { requests: Req[]; reload: () => void }) {
   const name = (r: Req) => [r.first_name, r.last_name].filter(Boolean).join(" ");
+  const [free, setFree] = useState(false), [msg, setMsg] = useState(""), [busy, setBusy] = useState("");
+  // Dec 8: Approve issues a First 25 code and emails it to them. Once approved, the row shows the code.
+  const approve = async (r: Req) => {
+    if (!window.confirm(`Approve ${name(r) || r.email}? They get an email with their code${free ? " (no payment)" : " and the $75 note"}.`)) return;
+    setBusy(r.email); setMsg("");
+    const x = await call("/api/admin/requests/approve", { method: "POST", json: { email: r.email, payExempt: free } });
+    setBusy("");
+    if (x.status === 200) setMsg(x.j.sent ? `Approved. ${r.email} has their code (${x.j.code}).` : `Approved with code ${x.j.code}, but the email didn't send. Send them this link: ${x.j.link}`);
+    else if (x.status === 409) setMsg(`Already approved (code ${x.j.code}).`);
+    else setMsg("Couldn't approve that one. Try again.");
+    reload();
+  };
   return (
     <section>
-      <p className="muted">Requests from the landing page. To say yes, issue a First 25 code on the Codes tab and send it.</p>
+      <div className="card form">
+        <p className="muted">Requests from the landing page. Approve sends them a First 25 code by email.</p>
+        <label className="check"><input id="adm-reqfree" type="checkbox" checked={free} onChange={(e) => setFree(e.target.checked)} /> No payment (partner or comp)</label>
+        {msg && <p className="muted" aria-live="polite">{msg}</p>}
+      </div>
       <Table
         id="adm-requests"
         empty="No requests yet."
-        head={["Date", "Name", "Email", "Role", "Leading AI", "On the hook for return", "Why", "Who sent them"]}
-        rows={requests.map((r) => [day(r.created_at), name(r), r.email, r.role || "", r.leads_ai || "", r.roi_owner || "", r.why || "", r.via || ""])}
-        csv={() => download("invite-requests.csv", toCsv(["date", "first name", "last name", "email", "role", "leading ai", "roi owner", "why", "who sent them"], requests.map((r) => [r.created_at, r.first_name, r.last_name, r.email, r.role, r.leads_ai, r.roi_owner, r.why, r.via])))}
+        head={["Date", "Name", "Email", "Role", "Leading AI", "On the hook for return", "Why", "Who sent them", ""]}
+        rows={requests.map((r) => [day(r.created_at), name(r), r.email, r.role || "", r.leads_ai || "", r.roi_owner || "", r.why || "", r.via || "",
+          r.approved_code ? <span key="a" className="muted">Approved {day(r.approved_at || "")}, {r.approved_code}</span> : <button key="b" className="primary" disabled={busy === r.email} onClick={() => approve(r)}>Approve</button>])}
+        csv={() => download("invite-requests.csv", toCsv(["date", "first name", "last name", "email", "role", "leading ai", "roi owner", "why", "who sent them", "approved code"], requests.map((r) => [r.created_at, r.first_name, r.last_name, r.email, r.role, r.leads_ai, r.roi_owner, r.why, r.via, r.approved_code])))}
       />
     </section>
   );

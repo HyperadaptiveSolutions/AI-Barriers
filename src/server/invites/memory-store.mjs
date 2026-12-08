@@ -1,8 +1,8 @@
 // In-memory store with the same contract as the Supabase store. Tests only.
 export function memoryStore() {
-  const invites = new Map(), partners = new Map(), people = new Map(), runs = new Map(), waitlist = [], failures = [];
+  const invites = new Map(), partners = new Map(), people = new Map(), runs = new Map(), waitlist = [], failures = [], payments = new Map();
   return {
-    _dump: () => ({ invites, partners, people, runs, waitlist }),
+    _dump: () => ({ invites, partners, people, runs, waitlist, payments }),
     async getInvite(code) { return invites.get(code) ?? null; },
     async getPerson(id) { return people.get(id) ?? null; },
     async getPartner(slug) { return partners.get(slug) ?? null; },
@@ -30,6 +30,11 @@ export function memoryStore() {
     async listWaitlist(limit) { return [...waitlist].reverse().slice(0, limit); },
     async countFirst25() { let n = 0; for (const i of invites.values()) if (i.first25 === true) n++; return n; },
     async countFailures(visitor, since) { return failures.filter((f) => f.visitor === visitor && f.at >= since).length; },
-    async recordFailure(visitor, at) { failures.push({ visitor, at }); }
+    async recordFailure(visitor, at) { failures.push({ visitor, at }); },
+    async isPaid(code) { for (const p of payments.values()) if (p.code === code && p.status === "paid") return true; return false; },
+    async insertPayment(row) { if (payments.has(row.session_id)) return "known"; payments.set(row.session_id, { ...row }); return "new"; },
+    async setPayExempt(code, v) { const i = invites.get(code); if (!i) return false; i.pay_exempt = v; return true; },
+    async findWaitlist(email) { const e = email.toLowerCase(); return [...waitlist].reverse().find((w) => w.email.toLowerCase() === e) ?? null; },
+    async markApproved(email, code, at) { const e = email.toLowerCase(); for (const w of waitlist) if (w.email.toLowerCase() === e && !w.approved_code) { w.approved_code = code; w.approved_at = at; } }
   };
 }

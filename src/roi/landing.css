@@ -66,3 +66,10 @@
 #landing .ld-foot p { margin: 0 0 6px; }
 @media (max-width: 900px) { #landing .ld-hero, #landing .ld-two, #landing .ld-two.ld-req { grid-template-columns: minmax(0,1fr); } }
 @media (max-width: 560px) { #ld-count span br { display: none; } #landing .ld-t { min-height: 48px; padding: 6px 5px; } #landing .ld-t b { font-size: 9px; } #landing .ld-tiles { gap: 4px; } #landing .ld-mb h3 { font-size: 28px; } #landing .ld-lede { font-size: 18px; } }
+/* Dec 8: source note for the 6% stat, and the value stack. */
+#landing .ld-ref { color: var(--cyan); text-decoration: none; font-size: .7em; }
+#landing .ld-src { font-size: 13px; color: var(--soft); opacity: .8; margin: 0 0 18px; }
+#landing .ld-vline { font-size: 22px; font-weight: 800; color: #fff !important; }
+#landing .ld-vlist { list-style: none; margin: 0; padding: 20px; background: rgba(255,255,255,.08); border: 1px solid var(--line); border-radius: 14px; display: grid; gap: 12px; }
+#landing .ld-vlist li { display: flex; justify-content: space-between; gap: 16px; font-size: 16px; color: var(--soft); }
+#landing .ld-vlist b { color: #fff; white-space: nowrap; }

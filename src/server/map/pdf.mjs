@@ -23,16 +23,62 @@ export function parseMap(b) {
     star: s(b.star, 600), starNote: s(b.starNote, 800), open: arr(b.open, 6).map((x) => s(x, 400)), fine: s(b.fine, 600),
     programs: arr(b.programs, 8).map((x) => ({ k: s(x?.k, 40), name: s(x?.name, 80), href: link(x?.href) })).filter((x) => x.href),
     book: link(b.book),
+    // Dec 8 (Melissa): the board-ready slide, page 1. Their board line, the held-up -> barrier -> change rows, and their first move.
+    slide: b.slide && typeof b.slide === "object" ? {
+      line: s(b.slide.line, 600), move: s(b.slide.move, 800),
+      rows: arr(b.slide.rows, 5).map((r) => ({ held: s(r?.held, 200), barrier: s(r?.barrier, 60), change: s(r?.change, 120), fix: s(r?.fix, 400) })).filter((r) => r.barrier),
+    } : null,
   };
   if (!m.lead) return { ok: false, reason: "lead" };
   return { ok: true, map: m };
 }
 
+/** Page 1 when the map has a board line: one 16:9 slide the executive can drop into a board deck. */
+function boardSlide(doc, m) {
+  const sl = m.slide, PW = doc.page.width, PH = doc.page.height, X = 48, SW = PW - 96;
+  doc.save().rect(0, 0, PW, 54).fill(C.deep).restore();
+  doc.image(join(ASSETS, "logo.png"), X, 12, { height: 30 });
+  doc.font("B").fontSize(9).fillColor("#FFFFFF").text("FINDING THE ROI IN AI", X, 23, { width: SW, align: "right", characterSpacing: 1.5 });
+  doc.font("B").fontSize(10).fillColor(C.act).text("FOR THE BOARD", X, 78, { characterSpacing: 1.4 });
+  const big = sl.line.length > 180 ? 22 : 26;
+  doc.font("B").fontSize(big).fillColor(C.deep).text(sl.line, X, 96, { width: SW, lineGap: 3 });
+  let y = doc.y + 18;
+  const cols = [0.3, 0.25, 0.45].map((f) => f * SW), hx = [X, X + cols[0], X + cols[0] + cols[1]];
+  const heads = ["What got held up", "What got in the way", "What changes"];
+  heads.forEach((h, i) => doc.font("B").fontSize(9.5).fillColor(C.muted).text(h.toUpperCase(), hx[i], y, { width: cols[i] - 12, characterSpacing: 1 }));
+  y += 16;
+  const rowSize = sl.rows.length > 3 ? 11 : 13;
+  for (const r of sl.rows) {
+    doc.moveTo(X, y).lineTo(X + SW, y).strokeColor(C.rule).lineWidth(1).stroke();
+    y += 7;
+    const hs = [
+      doc.font("R").fontSize(rowSize).heightOfString(r.held, { width: cols[0] - 12 }),
+      doc.font("B").fontSize(rowSize).heightOfString(r.barrier, { width: cols[1] - 12 }),
+      doc.font("B").fontSize(rowSize).heightOfString(r.change, { width: cols[2] - 12 }) + (r.fix ? doc.font("R").fontSize(rowSize - 1.5).heightOfString(r.fix, { width: cols[2] - 12 }) + 2 : 0),
+    ];
+    doc.font("R").fontSize(rowSize).fillColor(C.text).text(r.held, hx[0], y, { width: cols[0] - 12 });
+    doc.font("B").fontSize(rowSize).fillColor(C.pink).text(r.barrier, hx[1], y, { width: cols[1] - 12 });
+    doc.font("B").fontSize(rowSize).fillColor(C.deep).text(r.change, hx[2], y, { width: cols[2] - 12 });
+    if (r.fix) doc.font("R").fontSize(rowSize - 1.5).fillColor(C.muted).text(r.fix, hx[2], doc.y + 2, { width: cols[2] - 12 });
+    y += Math.max(...hs) + 8;
+  }
+  if (sl.move) {
+    y = Math.max(y + 6, doc.y + 10);
+    doc.save().roundedRect(X, y, SW, 1, 0).fill(C.rule).restore();
+    doc.font("B").fontSize(8.5).fillColor(C.act).text("OUR FIRST MOVE", X, y + 10, { characterSpacing: 1 });
+    doc.font("B").fontSize(16).fillColor(C.text).text("“" + sl.move + "”", X, doc.y + 4, { width: SW });
+  }
+  doc.font("R").fontSize(8).fillColor(C.muted).text([m.by, m.date].filter(Boolean).join(" · ") + "   Built on the Hyperadaptive Model for AI Integration. © 2026 Melissa M. Reeve, licensed CC BY 4.0.", X, PH - 34, { width: SW, lineBreak: false, height: 12, ellipsis: true });
+}
+
 export function renderMapPdf(m) {
-  const doc = new PDFDocument({ size: "LETTER", margins: { top: 54, bottom: 60, left: 54, right: 54 }, info: { Title: "Your map: finding the ROI in AI", Author: "Hyperadaptive Solutions" } });
+  const withSlide = !!(m.slide && m.slide.line);
+  // The slide is 13.33 x 7.5 inches (16:9), the size of a standard deck slide; the map pages stay Letter.
+  const doc = new PDFDocument({ size: withSlide ? [960, 540] : "LETTER", margins: { top: 54, bottom: 60, left: 54, right: 54 }, info: { Title: "Your map: finding the ROI in AI", Author: "Hyperadaptive Solutions" } });
   doc.registerFont("R", join(ASSETS, "aileron-400.ttf"));
   doc.registerFont("B", join(ASSETS, "aileron-800.ttf"));
-  const W = doc.page.width - 108;
+  if (withSlide) { boardSlide(doc, m); doc.options.size = "LETTER"; doc.addPage(); } // later pages default to Letter too
+  const W = 612 - 108;
   const band = () => {
     doc.save().rect(0, 0, doc.page.width, 64).fill(C.deep).restore();
     doc.image(join(ASSETS, "logo.png"), 54, 14, { height: 36 });
@@ -68,7 +114,7 @@ export function renderMapPdf(m) {
   doc.addPage();
   doc.font("B").fontSize(20).fillColor(C.deep).text("Where should your AI transformation start?", { width: W }).moveDown(0.6);
   for (const x of m.programs) { p(x.k, { bold: true, size: 9, color: C.muted }); p(x.name, { link: x.href, color: C.act, size: 12 }); doc.moveDown(0.5); }
-  if (m.book) { doc.moveDown(0.8); p("Want to talk your map through?", { bold: true, size: 13 }); p("Book 30 minutes with Melissa", { link: m.book, color: C.act, size: 12 }); }
+  if (m.book) { doc.moveDown(0.8); p("Your 30-minute debrief", { bold: true, size: 13 }); p("Book your 30-minute debrief", { link: m.book, color: C.act, size: 12 }); }
   doc.moveDown(2); p(foot, { color: C.muted, size: 8.5 });
   doc.end();
   return new Promise((res, rej) => { const parts = []; doc.on("data", (d) => parts.push(d)); doc.on("end", () => res(Buffer.concat(parts))); doc.on("error", rej); });

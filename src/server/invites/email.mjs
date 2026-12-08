@@ -1,6 +1,7 @@
 // Melissa's ending (Dec 6): the executive can have the app email their two invites.
 // Pure logic, so the rule tests run it directly. Copy drafted in Melissa's voice for her check.
 import { FROM } from "../leads/core.mjs";
+import { dayOf } from "../emails/core.mjs";
 
 const EMAIL_RE = /^[^\s@<>",;]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -21,13 +22,13 @@ export const inviteEmailRules = ({ run, cap = 80 }) => [
   { key: "all", limit: cap, windowMin: 1440 },
 ];
 
-export function inviteEmail({ to, first, last = "", link }) {
+export function inviteEmail({ to, first, last = "", link, expires_at = null }) {
   const name = [first, last].filter(Boolean).join(" ");
   const subject = `${name} invited you to Finding the ROI in AI`;
   const p = [
     `${first} just ran Finding the ROI in AI and saved you a seat.`,
-    "It's a 12-minute simulation for executives. You answer three questions about your AI rollout, see which barriers are holding up your return, and leave with a map you can share with your leadership team and the board.",
-    "It's invite only. Your link works once, for 14 days:",
+    "It's a 15-minute simulation for executives. You answer three questions about your AI rollout, see which barriers are holding up your return, and leave with a map you can share with your leadership team and the board.",
+    expires_at ? `It's invite only. Your link works once, through ${dayOf(expires_at)}:` : "It's invite only. Your link works once, for 14 days:",
   ];
   const text = [p[0], "", p[1], "", p[2], link, "", "Melissa"].join("\n");
   const html = `<div style="font:16px/1.55 Arial,sans-serif;color:#1A1228;max-width:560px">` +

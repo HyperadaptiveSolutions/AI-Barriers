@@ -95,6 +95,22 @@ export const env = {
     const v = process.env.SORTER_EFFORT as Effort | undefined;
     return v && EFFORTS.includes(v) ? v : "low";
   },
+  /** Dec 8, $75 checkout. Optional: with no key, payment is off and every code runs as before. Read only by src/server/payments/stripe.ts. */
+  get stripeSecretKey(): string {
+    return required("STRIPE_SECRET_KEY");
+  },
+  /** Payment is on only when Stripe is configured. */
+  get paymentsOn(): boolean {
+    return !!process.env.STRIPE_SECRET_KEY;
+  },
+  /** Signs Stripe's webhook calls (Developers > Webhooks > the endpoint's signing secret). */
+  get stripeWebhookSecret(): string | null {
+    return process.env.STRIPE_WEBHOOK_SECRET || null;
+  },
+  /** Vercel sends it as a Bearer token on cron calls. Without it the re-run job refuses every call. */
+  get cronSecret(): string | null {
+    return process.env.CRON_SECRET || null;
+  },
   /** The commit Vercel built, or null for a local build. Not a secret. */
   get commit(): string | null {
     return process.env.VERCEL_GIT_COMMIT_SHA || null;

@@ -6,4 +6,4 @@ export const STRUCTURES: string[];
 export function normalizeLead(b: unknown): { ok: true; lead: Lead } | { ok: false; reason: string };
 export function sendable(email: string): boolean;
 export function bookingUrl(l?: Partial<Lead>): string;
-export function mapEmail(l: Lead, o?: { invites?: string[] }): { from: string; to: string[]; subject: string; text: string; html: string };
+export function mapEmail(l: Lead, o?: { invites?: (string | { url: string; expires_at: string | null })[]; pdf?: boolean }): { from: string; to: string[]; subject: string; text: string; html: string };
