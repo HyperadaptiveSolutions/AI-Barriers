@@ -37,6 +37,7 @@ export function buildCreditSystem() {
     "- connectivity: AI is connected to real company systems or data.",
     "- process: the work itself was redesigned, not just sped up.",
     "- A problem in the same answer does not cancel the credit. Credit what works even if they also name what doesn't.",
+    "- Never credit the thing the answer describes as the obstacle. Review of every request, a central team everything waits on, a committee, a queue or a single owner who slows things down is not governance working. Tools handed out with no skill building is not literacy working.",
     "- Most answers earn nothing, or one area. Two is uncommon. Never credit an area just because the answer could be read that way.",
     '- Reply with JSON only: {"working": [...]}.'
   ].join("\n");
