@@ -229,3 +229,17 @@ button { cursor: pointer; }
 /* Melissa, Dec 10: the barrier name on "Three weeks later" was too big, worse with several */
 .big span { font-size: clamp(2.1rem, 1.5rem + 2.4vw, 3.4rem); line-height: 1.02; }
 .big.many span { font-size: clamp(1.6rem, 1.25rem + 1.4vw, 2.4rem); line-height: 1.1; }
+/* Credit first, then the catch (Melissa, Dec 10): their words are the hero */
+.say.hero { font-size: clamp(1.45rem, 1.1rem + 1.2vw, 2.1rem); font-weight: 600; line-height: 1.28; letter-spacing: 0; padding-left: 22px; border-left: 4px solid var(--cyan); text-wrap: pretty; }
+blockquote.said { margin: 0; padding-left: 16px; border-left: 3px solid rgba(255,255,255,.45); }
+blockquote.said .k, .win .h { display: block; font-size: .8rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--lav); margin: 0 0 6px; }
+blockquote.said p { margin: 0; font-size: 1.15rem; line-height: 1.5; color: #EDE8FB; }
+.win { background: rgba(55,191,246,.14); border: 1px solid rgba(55,191,246,.55); border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.win .h { display: flex; gap: 10px; align-items: center; color: #8ADAFB; margin: 0; }
+.win .h i { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--cyan); color: var(--cyan-ink); font-style: normal; font-size: .85rem; }
+.win b { display: block; font-size: 1.2rem; margin-bottom: 2px; }
+.win p { margin: 0; font-size: 1.08rem; line-height: 1.5; color: #EDE8FB; }
+.addmore { background: none; border: 0; color: var(--act); text-decoration: underline; font: inherit; font-size: .98rem; padding: 6px 2px; text-align: left; cursor: pointer; align-self: flex-start; }
+.btn.chk[hidden] { display: none; }
+.say.mid { font-size: clamp(1.7rem, 1.3rem + 1.4vw, 2.4rem); }
+.win { max-width: 46rem; }
