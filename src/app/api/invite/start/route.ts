@@ -22,5 +22,5 @@ export async function POST(req: Request) {
     const l = await leads().get(r.rerunOf).catch(() => null);
     if (l) rerun = { date: l.created_at, barriers: l.barriers, startWith: l.start_with, firstMove: l.first_move };
   }
-  return json({ ok: true, inviter: r.inviter, ...(rerun ? { rerun } : {}) }, 200, { "set-cookie": sessionCookie({ run: r.runId, code: r.code }) });
+  return json({ ok: true, inviter: r.inviter, ...(r.demo ? { demo: true } : {}), ...(rerun ? { rerun } : {}) }, 200, { "set-cookie": sessionCookie({ run: r.runId, code: r.code }) });
 }

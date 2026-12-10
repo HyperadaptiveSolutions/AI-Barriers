@@ -6,18 +6,19 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toCsv } from "@/admin/csv.mjs";
 
 type Who = { first_name: string; email: string } | null;
-type Code = { code: string; issued_at: string; expires_at: string; note: string | null; dev: boolean; status: "used" | "unused" | "expired"; spent_at: string | null; used_by: Who; from: Who; partner: string | null; hop: number | null; session: string | null; issued_by: string | null; first25?: boolean; pay_exempt?: boolean; rerun?: boolean };
+type Code = { code: string; issued_at: string; expires_at: string; note: string | null; dev: boolean; status: "used" | "unused" | "expired"; spent_at: string | null; used_by: Who; from: Who; partner: string | null; hop: number | null; session: string | null; issued_by: string | null; first25?: boolean; pay_exempt?: boolean; rerun?: boolean; demo?: boolean };
 type Req = { created_at: string; email: string; first_name: string | null; last_name: string | null; role: string | null; leads_ai: string | null; roi_owner: string | null; why: string | null; via: string | null; approved_code?: string | null; approved_at?: string | null };
 type AdminRow = { id: string; email: string; name: string | null; created_at: string; has_password: boolean; owner: boolean };
 type Partner = { slug: string; name: string; created_at: string };
-type Lead = { created_at: string; first_name: string; last_name: string; org: string; email: string; barriers: string[]; start_with: string; first_move: string; partner: string | null; invited_by: Who; code: string | null; email_status: string };
+type Lead = { created_at: string; first_name: string; last_name: string; org: string; email: string; barriers: string[]; start_with: string; first_move: string; partner: string | null; demo?: boolean; invited_by: Who; code: string | null; email_status: string };
 
 const BARRIER: Record<string, string> = { governance: "Governance", connectivity: "Connectivity", coordination: "Coordination", literacy: "Literacy", process: "Process reinvention" };
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "");
 const isTestEmail = (e?: string | null) => !!e && /@(example\.com|resend\.dev)$/i.test(e);
 const isTestPartner = (p?: string | null) => !!p && p.startsWith("ci-");
 const testCode = (c: Code) => c.dev || /^ci\b/i.test(c.note || "") || isTestPartner(c.partner) || isTestEmail(c.used_by?.email) || isTestEmail(c.from?.email);
-const testLead = (l: Lead) => isTestEmail(l.email) || isTestPartner(l.partner);
+// Demo runs (Dec 10) are test data: hidden here and kept out of the analysis.
+const testLead = (l: Lead) => !!l.demo || isTestEmail(l.email) || isTestPartner(l.partner);
 
 async function call(url: string, init?: RequestInit & { json?: unknown }) {
   const r = await fetch(url, { ...init, credentials: "same-origin", headers: { "content-type": "application/json" }, body: init?.json !== undefined ? JSON.stringify(init.json) : undefined });
@@ -129,13 +130,13 @@ function Issued({ codes, note }: { codes: string[]; note: string }) {
 
 function Codes({ codes, reload }: { codes: Code[]; reload: () => void }) {
   const [count, setCount] = useState(5), [note, setNote] = useState(""), [err, setErr] = useState("");
-  const [first25, setFirst25] = useState(false), [free, setFree] = useState(false);
+  const [first25, setFirst25] = useState(false), [free, setFree] = useState(false), [demo, setDemo] = useState(false);
   const [issued, setIssued] = useState<{ codes: string[]; note: string } | null>(null);
   const [left, setLeft] = useState<number | null>(null);
   useEffect(() => { fetch("/api/invites-left", { cache: "no-store" }).then((r) => r.json()).then((j) => setLeft(typeof j.left === "number" ? j.left : null)).catch(() => {}); }, [codes]);
   const issue = async (e: React.FormEvent) => {
     e.preventDefault(); setErr("");
-    const r = await call("/api/admin/invites", { method: "POST", json: { count, note, first25, payExempt: free } });
+    const r = await call("/api/admin/invites", { method: "POST", json: { count, note, first25, payExempt: free, demo } });
     if (r.status !== 200) { setErr("Couldn't issue codes. Try a number from 1 to 50."); return; }
     setIssued({ codes: r.j.codes, note: note.trim() }); setNote(""); reload();
   };
@@ -148,6 +149,7 @@ function Codes({ codes, reload }: { codes: Code[]; reload: () => void }) {
           <label className="grow">Note (only you see it) <input id="adm-note" type="text" maxLength={80} placeholder="Board dinner Jan 8" value={note} onChange={(e) => setNote(e.target.value)} /></label>
           <label className="check"><input id="adm-first25" type="checkbox" checked={first25} onChange={(e) => setFirst25(e.target.checked)} /> First 25 (counts on the landing page)</label>
           <label className="check"><input id="adm-free" type="checkbox" checked={free} onChange={(e) => setFree(e.target.checked)} /> No payment (partner or comp)</label>
+          <label className="check"><input id="adm-demo" type="checkbox" checked={demo} onChange={(e) => setDemo(e.target.checked)} /> Demo link (reusable, never expires, no payment, kept out of the data)</label>
           <button className="primary" type="submit">Issue</button>
         </div>
         {left !== null && <p className="muted">{left} of 25 first-group invites left on the landing page.</p>}
@@ -160,14 +162,21 @@ function Codes({ codes, reload }: { codes: Code[]; reload: () => void }) {
         head={["Code", "Status", "Issued", "Note", "From", "Issued by", "Used by", "Partner", "Payment"]}
         rows={codes.map((c) => [
           <code key="c">{c.code}</code>, <span key="s" className={"pill " + c.status}>{c.status === "used" ? "Used" : c.status === "expired" ? "Expired" : "Unused"}</span>,
-          day(c.issued_at), (c.first25 ? "First 25. " : "") + (c.note || ""), c.from ? `${c.from.first_name} (${c.from.email})` : "Admin", c.from ? "" : c.issued_by || "Admin secret",
+          day(c.issued_at), (c.demo ? "Demo link. " : "") + (c.first25 ? "First 25. " : "") + (c.note || ""), c.from ? `${c.from.first_name} (${c.from.email})` : "Admin", c.from ? "" : c.issued_by || "Admin secret",
           c.used_by ? `${c.used_by.first_name} (${c.used_by.email}), ${day(c.spent_at)}` : "", c.partner ? `${c.partner}${c.session ? ", " + c.session : ""}${c.hop ? " (their invite)" : ""}` : "",
-          c.dev ? "" : <PayCell key="p" c={c} reload={reload} />,
+          c.dev ? "" : c.demo ? <DemoCell key="p" c={c} reload={reload} /> : <PayCell key="p" c={c} reload={reload} />,
         ])}
         csv={() => download("all-codes.csv", toCsv(["code", "status", "issued", "expires", "note", "from", "issued by", "used by", "used on", "partner", "session", "hop", "no payment"], codes.map((c) => [c.code, c.status, c.issued_at, c.expires_at, c.note, c.from?.email, c.from ? null : c.issued_by, c.used_by?.email, c.spent_at, c.partner, c.session, c.hop, c.pay_exempt ? "yes" : "no"])))}
       />
     </section>
   );
+}
+
+/** Dec 10: a demo link never pays and works for any number of runs until it is retired. */
+function DemoCell({ c, reload }: { c: Code; reload: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const retire = async () => { setBusy(true); await call("/api/admin/demo", { method: "POST", json: { code: c.code } }); setBusy(false); reload(); };
+  return <span>Demo (free) <button disabled={busy} onClick={retire}>Retire</button></span>;
 }
 
 /** Dec 8: a code pays $75 unless it is marked "No payment" (partner, comp or re-run). One click flips it. */

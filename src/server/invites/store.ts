@@ -73,6 +73,10 @@ function supabaseStore(): InviteStore {
       const rows: unknown = await one(db().from("invites").update({ pay_exempt: exempt }).eq("code", code).select("code"));
       return Array.isArray(rows) && rows.length === 1;
     },
+    async retireDemo(code, at) {
+      const rows: unknown = await one(db().from("invites").update({ demo: false, spent_at: at }).eq("code", code).eq("demo", true).select("code"));
+      return Array.isArray(rows) && rows.length === 1;
+    },
     findWaitlist: (email) => one(db().from("waitlist").select("*").ilike("email", email.replace(/[%_\\]/g, "\\$&")).order("created_at", { ascending: false }).limit(1).maybeSingle()),
     async markApproved(email, code, at) {
       await one(db().from("waitlist").update({ approved_code: code, approved_at: at }).ilike("email", email.replace(/[%_\\]/g, "\\$&")).is("approved_code", null));

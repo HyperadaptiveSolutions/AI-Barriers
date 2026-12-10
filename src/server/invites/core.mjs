@@ -22,7 +22,7 @@ const ORDINARY = Object.freeze({ source_partner: null, partner_hop: null, sessio
  * is marked pay_exempt (partner, comp or re-run), or a payment is recorded against it.
  * opts.payments is false until Stripe is configured, so nothing changes before then. */
 export async function needsPayment(store, inv, opts = {}) {
-  if (opts.payments !== true || !inv || inv.dev || inv.pay_exempt === true) return false;
+  if (opts.payments !== true || !inv || inv.dev || inv.demo === true || inv.pay_exempt === true) return false;
   return !(await store.isPaid(inv.code));
 }
 
@@ -49,6 +49,8 @@ function refusal(inv, now, opts = {}) {
   if (!inv) return "unknown";
   // Melissa's developer code (Dec 6): reusable, never expires, refused where dev codes are off.
   if (inv.dev) return opts.allowDev === true ? null : "unknown";
+  // Melissa's demo link (Dec 10): reusable, never expires, works in production too.
+  if (inv.demo === true) return null;
   if (inv.spent_at) return "spent";
   if (new Date(now).getTime() >= new Date(inv.expires_at).getTime()) return "expired";
   return null;
@@ -90,7 +92,7 @@ export async function startRun(store, raw, now = Date.now(), opts = {}) {
   if (await needsPayment(store, inv, opts)) return { ok: false, reason: "payment_required", code, inviter };
   const runId = randomUUID();
   await store.insertRun({ id: runId, code, invited_by: inv.owner, started_at: new Date(now).toISOString(), completed_at: null, person_id: null });
-  return { ok: true, code, runId, inviter, rerunOf: inv.rerun_of ?? null };
+  return { ok: true, code, runId, inviter, rerunOf: inv.rerun_of ?? null, demo: inv.demo === true };
 }
 
 /**
@@ -109,8 +111,8 @@ export async function completeRun(store, { runId, code: raw, firstName, email },
   const why = refusal(inv, now, opts);
   if (why) return { ok: false, reason: why };
   if (await needsPayment(store, inv, opts)) return { ok: false, reason: "payment_required" };
-  // A 45-day re-run (Melissa, Dec 8) issues no new invites, so re-runs never loop.
-  const perRun = inv.rerun_of ? 0 : NEW_CODES_PER_RUN;
+  // A 45-day re-run (Melissa, Dec 8) issues no new invites, so re-runs never loop. Nor does a demo run (Dec 10).
+  const perRun = inv.rerun_of || inv.demo === true ? 0 : NEW_CODES_PER_RUN;
   const personId = randomUUID();
   const at = new Date(now).toISOString();
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -168,13 +170,14 @@ export function cleanNote(v) {
 // issuedBy: the admin's email when issued from the panel (Dec 7); null from a script or ADMIN_SECRET.
 const byOf = (v) => (typeof v === "string" && v.trim() ? v.trim().toLowerCase().slice(0, 200) : null);
 export async function issueCodes(store, count, now = Date.now(), rand, note = null, issuedBy = null, opts = {}) {
-  const f25 = opts && opts.first25 === true, exempt = opts && opts.payExempt === true;
+  const demo = opts && opts.demo === true;
+  const f25 = !demo && opts && opts.first25 === true, exempt = !demo && opts && opts.payExempt === true;
   const n = Number.isInteger(count) && count >= 1 && count <= 200 ? count : 0;
   if (!n) return { ok: false, reason: "count" };
   const nt = cleanNote(note);
   for (let attempt = 0; attempt < 3; attempt++) {
     const by = byOf(issuedBy);
-    const invites = freshInvites(null, now, n, rand).map((i) => ({ ...i, ...(nt ? { note: nt } : {}), ...(by ? { issued_by: by } : {}), ...(f25 ? { first25: true } : {}), ...(exempt ? { pay_exempt: true } : {}) }));
+    const invites = freshInvites(null, now, n, rand).map((i) => ({ ...i, ...(nt ? { note: nt } : {}), ...(by ? { issued_by: by } : {}), ...(f25 ? { first25: true } : {}), ...(exempt ? { pay_exempt: true } : {}), ...(demo ? { demo: true } : {}) }));
     if ((await store.insertInvites(invites)) === "ok") return { ok: true, codes: invites.map((i) => i.code) };
   }
   return { ok: false, reason: "busy" };
@@ -264,4 +267,11 @@ export async function issueRerunCode(store, leadId, now = Date.now(), rand) {
     if ((await store.insertInvites(invites)) === "ok") return { ok: true, code: invites[0].code, expires_at: invites[0].expires_at };
   }
   return { ok: false, reason: "busy" };
+}
+
+/** Retire a demo link (Dec 10): it stops working at once and shows as used. Only a demo code can be retired here. */
+export async function retireDemo(store, raw, now = Date.now()) {
+  if (!isWellFormed(raw)) return { ok: false, reason: "invalid" };
+  const done = await store.retireDemo(normalizeCode(raw), new Date(now).toISOString());
+  return done ? { ok: true } : { ok: false, reason: "unknown" };
 }

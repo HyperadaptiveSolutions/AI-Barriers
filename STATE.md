@@ -2,6 +2,14 @@
 
 Read this at the start of every session. Update it before you finish.
 
+## December 10, 2026: demo link (branch claude/demo-link, PR open, NOT merged)
+- Melissa asked for one link she can use again and again to demo the run, map email included (Dec 10).
+- invites.demo: a demo code is reusable, never expires, works in production, skips the $75, issues no invites, never counts toward the first 25 (issueCodes drops first25/pay_exempt when demo is ticked). Retire one from the admin Codes tab (POST /api/admin/demo): it stops working and shows as used.
+- leads.demo: a demo run's lead is marked, hidden with test data in the admin Leads tab, skipped by the 45-day re-run, and never counts as someone's latest run. The map email (with PDF) still sends.
+- Email screen hides the "send it to up to two people" box on a demo run (no invites to give). No new copy; no on-screen "demo" label.
+- Migration 20261210000001_demo.sql (two columns + complete_run skips the spend for demo codes): NOT APPLIED, waiting on Melissa. Apply before merging.
+- Tests D1 to D7 in tests/rules/demo.test.js. Rules 170/172 locally; the 2 failures (admin M5 and admin lists, login 500 without Supabase) fail the same way on main in this container.
+
 ## December 8, 2026: $75 checkout and journey fixes (branch claude/checkout-journey, PR open, NOT merged)
 - Plan and copy approved by Melissa in the "Add $75 checkout and fix journey gaps" thread ("otherwise good to go"); she asked for a real board-ready slide and the debrief rename.
 - Landing: her hero copy (6% reworded to "seeing significant bottom-line results" to match McKinsey's "AI high performers"; source note: McKinsey, The State of AI 2026), "What you get" value stack, 30-minute debrief with Melissa and Liza, 15 minutes.
