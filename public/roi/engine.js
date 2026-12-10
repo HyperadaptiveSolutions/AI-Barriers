@@ -579,6 +579,15 @@ const WIN = {
   literacy: "People are teaching each other. That's how skill spreads past the power users.",
   process: "You're changing the work itself, not just speeding up steps. That's where the return sits."
 };
+/* Both working and stuck: one idea, "right move, not everywhere yet". DRAFT copy, awaiting Melissa's OK. */
+const PART = {
+  governance: "Partway: approvals still stall outside the lanes you've set.",
+  connectivity: "Partway: some systems are connected, the rest still mean copy and paste.",
+  coordination: "Partway: wins get shared, but not yet everywhere.",
+  literacy: "Partway: it hasn't reached everyone yet.",
+  process: "Partway: some work is redesigned, most still runs the old way."
+};
+let CREDIT_NOW = [];
 const CREDITED = new Map();
 function creditVia(t, said) {
   const ck = t.id + "\n" + said;
@@ -594,7 +603,7 @@ function creditVia(t, said) {
 }
 const quoteOf = said => el("blockquote", { class: "said" }, el("span", { class: "k", text: "You said" }), el("p", { text: said }));
 async function credit(t, said) {
-  const w = await alive(creditVia(t, said));
+  const w = await alive(creditVia(t, said)); CREDIT_NOW = w;
   if (!w.length) return;
   caption(t.name, said, [], "", true); $("say").classList.add("hero"); $("say").classList.remove("long");
   put(el("div", { class: "win" }, el("p", { class: "h" }, el("i", { "aria-hidden": "true", text: "\u2713" }), "What's working"),
@@ -617,7 +626,7 @@ async function classify(t, said) {
     r = await sortVia(t, said);
     if (r.result === "ask") r = { result: "fallback" };
   }
-  put();
+  put(); CREDIT_NOW = [];
   await credit(t, said);
   const c = $("controls");
   if (r.result === "fallback") {
@@ -638,7 +647,7 @@ async function classify(t, said) {
   speak((read ? "Here's where it can still catch. " : "Which of these does that run into? ") + "You said: " + said);
   return user(new Promise(res => {
     c.className = "controls card";
-    const boxes = BKEYS.map(b => { const bt = el("button", { class: "btn chk", type: "button", role: "checkbox", "aria-checked": String(on.has(b)), hidden: read && !on.has(b), onclick: () => { if (on.has(b)) on.delete(b); else on.add(b); bt.setAttribute("aria-checked", String(on.has(b))); } }, el("i", { "aria-hidden": "true" }), el("span", {}, BAR[b], el("small", { text: MEANS[b] }))); return bt; });
+    const boxes = BKEYS.map(b => { const bt = el("button", { class: "btn chk", type: "button", role: "checkbox", "aria-checked": String(on.has(b)), hidden: read && !on.has(b), onclick: () => { if (on.has(b)) on.delete(b); else on.add(b); bt.setAttribute("aria-checked", String(on.has(b))); } }, el("i", { "aria-hidden": "true" }), el("span", {}, BAR[b], el("small", { text: CREDIT_NOW.includes(b) && on.has(b) ? PART[b] : MEANS[b] }))); return bt; });
     const more = read ? el("button", { class: "addmore", type: "button", text: "Something else in the way?", onclick: () => { boxes.forEach(b => { b.hidden = false; }); more.remove(); } }) : null;
     c.replaceChildren(el("p", { class: "lbl", text: read ? "Change it if I'm off." : "Tick all that fit." }), ...boxes, more,
       el("button", { class: "btn primary", type: "button", text: "That's it", onclick: () => { c.replaceChildren(); c.className = "controls"; put(); res(BKEYS.filter(b => on.has(b))); } }));
