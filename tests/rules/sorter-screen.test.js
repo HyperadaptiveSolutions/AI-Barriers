@@ -109,6 +109,7 @@ test('C8 a failed credit call never shows an error and never blocks', async () =
 });
 test('C9 working and stuck on the same barrier: the box says partway, not the plain meaning', async () => {
   const { p } = await typeFirstAnswer({ result: 'barriers', barriers: ['literacy'] }, CHAMPS, { working: ['literacy'] });
+  assert.match(await p.locator('.win').innerText(), /Literacy: started/i);
   await p.click('#controls .btn.primary'); await p.waitForTimeout(400);
   assert.match(await p.locator('#controls > .btn.chk[aria-checked="true"]').innerText(), /Partway: it hasn't reached everyone yet\./);
   await p.close();

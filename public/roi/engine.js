@@ -602,13 +602,13 @@ function creditVia(t, said) {
   return CREDITED.get(ck);
 }
 const quoteOf = said => el("blockquote", { class: "said" }, el("span", { class: "k", text: "You said" }), el("p", { text: said }));
-async function credit(t, said) {
+async function credit(t, said, stuck = []) {
   const w = await alive(creditVia(t, said)); CREDIT_NOW = w;
   if (!w.length) return;
   caption(t.name, said, [], "", true); $("say").classList.add("hero"); $("say").classList.remove("long");
   put(el("div", { class: "win" }, el("p", { class: "h" }, el("i", { "aria-hidden": "true", text: "\u2713" }), "What's working"),
-    ...w.map(h => el("div", {}, el("b", { text: BAR[h] }), el("p", { text: WIN[h] })))));
-  speak(said + " What's working. " + w.map(h => BAR[h] + ". " + WIN[h]).join(" "));
+    ...w.map(h => el("div", {}, el("b", { text: BAR[h] + (stuck.includes(h) ? ": started" : "") }), el("p", { text: WIN[h] })))));
+  speak(said + " What's working. " + w.map(h => BAR[h] + (stuck.includes(h) ? ", started. " : ". ") + WIN[h]).join(" "));
   await next("What's still in the way?");
   put();
 }
@@ -627,7 +627,7 @@ async function classify(t, said) {
     if (r.result === "ask") r = { result: "fallback" };
   }
   put(); CREDIT_NOW = [];
-  await credit(t, said);
+  await credit(t, said, r.result === "barriers" ? r.barriers : []);
   const c = $("controls");
   if (r.result === "fallback") {
     const on = new Set();
