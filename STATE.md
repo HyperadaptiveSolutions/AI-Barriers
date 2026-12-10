@@ -10,6 +10,16 @@ Read this at the start of every session. Update it before you finish.
 - Migration 20261210000001_demo.sql (two columns + complete_run skips the spend for demo codes): NOT APPLIED, waiting on Melissa. Apply before merging.
 - Tests D1 to D7 in tests/rules/demo.test.js. Rules 170/172 locally; the 2 failures (admin M5 and admin lists, login 500 without Supabase) fail the same way on main in this container.
 
+## December 10, 2026: credit first, then the catch (branch claude/project-thread-d55a3q, PR open, NOT merged)
+- Melissa chose option B (credit, then the catch) and "Started, not finished" for overlap. Options page: https://claude.ai/artifact/7dRb2XkUeCFUuiCdpfQzLk
+- She asked for a brevity sweep, then reversed it: "I was wrong about the brevity. Leave the originals." No copy cuts applied.
+- POST /api/credit (src/server/sorter/credit.mjs): a separate model call, same R3 rules (fixed barrier keys only, validated, retried once, else { working: [] } and the screen skips the beat). The barrier sorter prompt is untouched, so golden cannot move. Rate bucket "credit".
+- Screen: beat 1 shows their words as the headline and "What's working" with one fixed line per credited barrier ("<Barrier>: started" when it is also proposed as a barrier). Beat 2: "Here's where it can still catch.", their words quoted small, only the proposed barriers showing (others behind "Something else in the way?"), "Partway: ..." under a barrier that is both, "That's it".
+- DRAFT copy (WIN, PART and labels in public/roi/engine.js) awaiting Melissa's OK (R4). Voice: these lines are spoken live with their words, not pre-recorded.
+- Tests: tests/rules/credit.test.js C1 to C5; tests/rules/sorter-screen.test.js C6 to C9 added, no existing assertion changed; acceptance walker presses "Something else in the way?" before tagging boxes.
+- PR 6 (merged Dec 10): smaller barrier name on "Three weeks later".
+- engine.js and roi.css say GENERATED but are edited directly since Dec 6; re-running scripts/extract-prototype.mjs would wipe later work.
+
 ## December 8, 2026: $75 checkout and journey fixes (branch claude/checkout-journey, PR open, NOT merged)
 - Plan and copy approved by Melissa in the "Add $75 checkout and fix journey gaps" thread ("otherwise good to go"); she asked for a real board-ready slide and the debrief rename.
 - Landing: her hero copy (6% reworded to "seeing significant bottom-line results" to match McKinsey's "AI high performers"; source note: McKinsey, The State of AI 2026), "What you get" value stack, 30-minute debrief with Melissa and Liza, 15 minutes.
