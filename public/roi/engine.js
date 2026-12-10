@@ -833,7 +833,7 @@ function showMap0() {
 window.__roi = { G: () => G, S: () => S, mapText: () => mapText(mapData()) };
 
 /* ---------- Phase 3: invite gate ---------- */
-let INVITER = null, INVITES = null, REDEEMED = false, RERUN = null;
+let INVITER = null, INVITES = null, REDEEMED = false, RERUN = null, DEMO = false;
 async function postJSON(url, body) {
   try { const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); return await r.json(); } catch (e) { return { ok: false, reason: "network" }; }
 }
@@ -849,6 +849,7 @@ async function gate() {
     if (r && r.ok === true) {
       INVITER = typeof r.inviter === "string" && r.inviter ? r.inviter : null;
       RERUN = r.rerun && Array.isArray(r.rerun.barriers) ? r.rerun : null;
+      DEMO = r.demo === true; // Melissa's demo link (Dec 10): no invites to give, so no invite box.
       return opening();
     }
     if (r && r.reason === "payment_required") return checkout(code, typeof r.inviter === "string" && r.inviter ? r.inviter : null, paid ? "slow" : canceled ? "canceled" : "");
@@ -1150,9 +1151,9 @@ function emailForm() {
       c.replaceChildren(); c.className = "controls"; res({ email: e, invite: inv });
     };
     [mine, a, b].forEach(i => i.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); go(); } }));
-    c.replaceChildren(el("div", { class: "fld fld1" }, el("label", { class: "lbl", for: "f_email", text: "Work email" }), mine),
-      el("label", { class: "invbox", for: "f_inv" }, box, el("span", { text: "This simulation is invite only. Would you like to send it to up to two other people?" })),
-      more, err, el("button", { class: "btn primary", type: "button", text: "Show me my map", onclick: go }));
+    c.replaceChildren(...[el("div", { class: "fld fld1" }, el("label", { class: "lbl", for: "f_email", text: "Work email" }), mine),
+      DEMO ? null : el("label", { class: "invbox", for: "f_inv" }, box, el("span", { text: "This simulation is invite only. Would you like to send it to up to two other people?" })),
+      DEMO ? null : more, err, el("button", { class: "btn primary", type: "button", text: "Show me my map", onclick: go })].filter(Boolean));
   }));
 }
 let INV_SENT = null;

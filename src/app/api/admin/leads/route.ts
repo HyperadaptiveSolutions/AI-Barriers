@@ -25,7 +25,7 @@ async function recent() {
     const p = r.person_id ? byId[r.person_id] : null, inv = p?.invited_by ? byId[p.invited_by] : null;
     return {
       created_at: r.created_at, first_name: r.first_name, last_name: r.last_name, org: r.org, email: r.email,
-      barriers: r.barriers, start_with: r.start_with, first_move: r.first_move, partner: r.source_partner,
+      barriers: r.barriers, start_with: r.start_with, first_move: r.first_move, partner: r.source_partner, demo: r.demo === true,
       invited_by: inv ? { first_name: inv.first_name, email: inv.email } : null, code: p?.invite_code ?? null,
       email_status: r.email_id ? "sent" : r.email_error ? "failed: " + r.email_error : "not sent",
     };

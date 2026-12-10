@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     now = Date.parse(String(b.issuedAt));
     if (!Number.isFinite(now)) return json({ error: "issuedAt" }, 400);
   }
-  const r = await issueCodes(store(), b?.count ?? 1, now, undefined, b?.note, me.email, { first25: b?.first25 === true, payExempt: b?.payExempt === true });
+  const r = await issueCodes(store(), b?.count ?? 1, now, undefined, b?.note, me.email, { first25: b?.first25 === true, payExempt: b?.payExempt === true, demo: b?.demo === true });
   return r.ok ? json(r) : json(r, 400);
 }
 

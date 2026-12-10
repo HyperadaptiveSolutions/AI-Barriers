@@ -16,9 +16,9 @@ export function memoryStore() {
     },
     async completeRun({ runId, code, now, person, invites: fresh }) {
       const inv = invites.get(code);
-      if (!inv || (inv.spent_at && !inv.dev)) return "spent";
+      if (!inv || (inv.spent_at && !inv.dev && !inv.demo)) return "spent";
       if (fresh.some((i) => invites.has(i.code))) return "collision";
-      if (!inv.dev) { inv.spent_at = now; inv.spent_by = person.id; }
+      if (!inv.dev && !inv.demo) { inv.spent_at = now; inv.spent_by = person.id; }
       people.set(person.id, { ...person });
       for (const i of fresh) invites.set(i.code, { ...i });
       const run = runId && runs.get(runId);
@@ -34,6 +34,7 @@ export function memoryStore() {
     async isPaid(code) { for (const p of payments.values()) if (p.code === code && p.status === "paid") return true; return false; },
     async insertPayment(row) { if (payments.has(row.session_id)) return "known"; payments.set(row.session_id, { ...row }); return "new"; },
     async setPayExempt(code, v) { const i = invites.get(code); if (!i) return false; i.pay_exempt = v; return true; },
+    async retireDemo(code, at) { const i = invites.get(code); if (!i || i.demo !== true) return false; i.demo = false; i.spent_at = at; return true; },
     async findWaitlist(email) { const e = email.toLowerCase(); return [...waitlist].reverse().find((w) => w.email.toLowerCase() === e) ?? null; },
     async markApproved(email, code, at) { const e = email.toLowerCase(); for (const w of waitlist) if (w.email.toLowerCase() === e && !w.approved_code) { w.approved_code = code; w.approved_at = at; } }
   };

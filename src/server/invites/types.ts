@@ -1,4 +1,4 @@
-export type Invite = { code: string; owner: string | null; issued_at: string; expires_at: string; spent_at: string | null; spent_by: string | null; dev?: boolean; source_partner?: string | null; partner_hop?: number | null; session_label?: string | null; note?: string | null; issued_by?: string | null; first25?: boolean; pay_exempt?: boolean; rerun_of?: string | null };
+export type Invite = { code: string; owner: string | null; issued_at: string; expires_at: string; spent_at: string | null; spent_by: string | null; dev?: boolean; source_partner?: string | null; partner_hop?: number | null; session_label?: string | null; note?: string | null; issued_by?: string | null; first25?: boolean; pay_exempt?: boolean; rerun_of?: string | null; demo?: boolean };
 export type WaitlistRow = { email: string; created_at: string; first_name?: string | null; last_name?: string | null; role?: string | null; leads_ai?: string | null; roi_owner?: string | null; why?: string | null; via?: string | null; approved_code?: string | null; approved_at?: string | null };
 export type Partner = { slug: string; name: string; created_at: string };
 export type Person = { id: string; first_name: string; email: string; invited_by: string | null; invite_code: string; show_name: boolean; created_at: string };
@@ -29,6 +29,8 @@ export interface InviteStore {
   isPaid(code: string): Promise<boolean>;
   insertPayment(row: Payment): Promise<"new" | "known">;
   setPayExempt(code: string, exempt: boolean): Promise<boolean>;
+  /** Demo link (Dec 10): turn a demo code off and mark it used. */
+  retireDemo(code: string, at: string): Promise<boolean>;
   findWaitlist(email: string): Promise<WaitlistRow | null>;
   markApproved(email: string, code: string, at: string): Promise<void>;
 }
