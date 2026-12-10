@@ -16,7 +16,7 @@ export type ModelReply =
 let client: Anthropic | null = null;
 const sdk = () => (client ??= new Anthropic({ apiKey: env.anthropicApiKey, maxRetries: 1, timeout: 20_000 }));
 
-export async function callModel({ system, user }: { system: string; user: string }): Promise<ModelReply> {
+export async function callModel({ system, user, schema = OUTPUT_SCHEMA }: { system: string; user: string; schema?: object }): Promise<ModelReply> {
   try {
     const response = await sdk().messages.create({
       model: env.sorterModel,
@@ -25,7 +25,7 @@ export async function callModel({ system, user }: { system: string; user: string
       max_tokens: 4000,
       output_config: {
         effort: env.sorterEffort,
-        format: { type: "json_schema", schema: OUTPUT_SCHEMA as unknown as Record<string, unknown> }
+        format: { type: "json_schema", schema: schema as unknown as Record<string, unknown> }
       },
       system,
       messages: [{ role: "user", content: user }]

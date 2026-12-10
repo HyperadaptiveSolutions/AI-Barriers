@@ -325,7 +325,7 @@ const act = () => {};
 function caption(who, text, tags = [], note = "", quiet = false, big = null, tone = "") {
   if (typeof syncBack === "function") syncBack();
   if (PROG && text !== "\u2026") progStep();
-  $("who").textContent = who; $("say").textContent = text;
+  $("who").textContent = who; $("say").textContent = text; $("say").classList.remove("hero", "mid");
   $("say").classList.toggle("long", !big && text.length > 90); $("say").classList.toggle("sub", !!big);
   $("big").className = "big" + (big && big.length > 1 ? " many" : "") + (tone ? " " + tone : ""); $("big").replaceChildren(...(big || []).map(t => el("span", { text: t })));
   $("tags").replaceChildren(...tags.map(t => el("span", { class: "tag " + (t.c || ""), text: t.t })));
@@ -571,8 +571,50 @@ async function sortVia0(t, said) {
   return { result: "fallback" };
 }
 const FOLLOW_UP = "Picture one person trying to get there. What stops them?";
+/* What's working (Melissa, Dec 10): credit first, then the catch. DRAFT copy, awaiting Melissa's OK (R4). */
+const WIN = {
+  governance: "Someone owns the call on how AI gets used. That's the hardest one to stand up.",
+  connectivity: "AI can reach real systems and data. Most companies aren't there yet.",
+  coordination: "Wins are getting shared across teams. That's how one success becomes ten.",
+  literacy: "People are teaching each other. That's how skill spreads past the power users.",
+  process: "You're changing the work itself, not just speeding up steps. That's where the return sits."
+};
+/* Both working and stuck: one idea, "right move, not everywhere yet". DRAFT copy, awaiting Melissa's OK. */
+const PART = {
+  governance: "Partway: approvals still stall outside the lanes you've set.",
+  connectivity: "Partway: some systems are connected, the rest still mean copy and paste.",
+  coordination: "Partway: wins get shared, but not yet everywhere.",
+  literacy: "Partway: it hasn't reached everyone yet.",
+  process: "Partway: some work is redesigned, most still runs the old way."
+};
+let CREDIT_NOW = [];
+const CREDITED = new Map();
+function creditVia(t, said) {
+  const ck = t.id + "\n" + said;
+  if (!CREDITED.has(ck)) CREDITED.set(ck, (async () => {
+    try {
+      const res = await fetch("/api/credit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ topic: t.id, answer: said.slice(0, 900) }) });
+      if (!res.ok) return [];
+      const d = await res.json();
+      return d && Array.isArray(d.working) ? uniq(d.working.filter(h => BKEYS.includes(h))) : [];
+    } catch (e) { return []; }
+  })());
+  return CREDITED.get(ck);
+}
+const quoteOf = said => el("blockquote", { class: "said" }, el("span", { class: "k", text: "You said" }), el("p", { text: said }));
+async function credit(t, said, stuck = []) {
+  const w = await alive(creditVia(t, said)); CREDIT_NOW = w;
+  if (!w.length) return;
+  caption(t.name, said, [], "", true); $("say").classList.add("hero"); $("say").classList.remove("long");
+  put(el("div", { class: "win" }, el("p", { class: "h" }, el("i", { "aria-hidden": "true", text: "\u2713" }), "What's working"),
+    ...w.map(h => el("div", {}, el("b", { text: BAR[h] + (stuck.includes(h) ? ": started" : "") }), el("p", { text: WIN[h] })))));
+  speak(said + " What's working. " + w.map(h => BAR[h] + (stuck.includes(h) ? ", started. " : ". ") + WIN[h]).join(" "));
+  await next("What's still in the way?");
+  put();
+}
 async function classify(t, said) {
   caption(t.name, "…", [], "", true);
+  creditVia(t, said);
   let r = await sortVia(t, said);
   if (r.result === "ask") {
     caption(t.name, FOLLOW_UP, [], "You said: " + said);
@@ -584,7 +626,8 @@ async function classify(t, said) {
     r = await sortVia(t, said);
     if (r.result === "ask") r = { result: "fallback" };
   }
-  put();
+  put(); CREDIT_NOW = [];
+  await credit(t, said, r.result === "barriers" ? r.barriers : []);
   const c = $("controls");
   if (r.result === "fallback") {
     const on = new Set();
@@ -597,13 +640,17 @@ async function classify(t, said) {
       addNone(c);
     }));
   }
-  const on = new Set(r.barriers);
-  caption(t.name, on.size ? "Here's my read of that. Change it if I'm off." : "Which of these does that run into?", [], "You said: " + said);
+  const on = new Set(r.barriers), read = on.size > 0;
+  /* Their words are the hero; the proposed barriers show first, the rest one tap away (Melissa, Dec 10). */
+  caption(t.name, read ? "Here's where it can still catch." : "Which of these does that run into?", [], "", true);
+  $("say").classList.add("mid"); $("say").classList.remove("long"); put(quoteOf(said));
+  speak((read ? "Here's where it can still catch. " : "Which of these does that run into? ") + "You said: " + said);
   return user(new Promise(res => {
     c.className = "controls card";
-    c.replaceChildren(el("p", { class: "lbl", text: "Tick every one that fits. Most answers touch more than one." }),
-      ...BKEYS.map(b => { const bt = el("button", { class: "btn chk", type: "button", role: "checkbox", "aria-checked": String(on.has(b)), onclick: () => { if (on.has(b)) on.delete(b); else on.add(b); bt.setAttribute("aria-checked", String(on.has(b))); } }, el("i", { "aria-hidden": "true" }), el("span", {}, BAR[b], el("small", { text: MEANS[b] }))); return bt; }),
-      el("button", { class: "btn primary", type: "button", text: "Those are the ones", onclick: () => { c.replaceChildren(); c.className = "controls"; res(BKEYS.filter(b => on.has(b))); } }));
+    const boxes = BKEYS.map(b => { const bt = el("button", { class: "btn chk", type: "button", role: "checkbox", "aria-checked": String(on.has(b)), hidden: read && !on.has(b), onclick: () => { if (on.has(b)) on.delete(b); else on.add(b); bt.setAttribute("aria-checked", String(on.has(b))); } }, el("i", { "aria-hidden": "true" }), el("span", {}, BAR[b], el("small", { text: CREDIT_NOW.includes(b) && on.has(b) ? PART[b] : MEANS[b] }))); return bt; });
+    const more = read ? el("button", { class: "addmore", type: "button", text: "Something else in the way?", onclick: () => { boxes.forEach(b => { b.hidden = false; }); more.remove(); } }) : null;
+    c.replaceChildren(el("p", { class: "lbl", text: read ? "Change it if I'm off." : "Tick all that fit." }), ...boxes, more,
+      el("button", { class: "btn primary", type: "button", text: "That's it", onclick: () => { c.replaceChildren(); c.className = "controls"; put(); res(BKEYS.filter(b => on.has(b))); } }));
     addNone(c);
   }));
 }

@@ -77,6 +77,8 @@ async function walk({ level = 1, mode = 'chip', width = 1280, have = ['no', 'no'
     else if (await vis('.pk')) { await p.locator('.pk').nth(picks === 0 ? level - 1 : 2).click(); picks++; }
     else if (await vis('.stn.can')) { for (const s of ['#st0', '#st1', '#st4']) await p.click(s); await p.click('#controls .btn.primary'); }
     else if (await vis('#controls.card > .btn')) {
+      // Dec 10: the confirm card shows only the proposed barriers until "Something else in the way?" is pressed.
+      if (await vis('#controls .addmore')) await p.click('#controls .addmore');
       if (await vis('#controls.card > .btn.primary')) { if (tagged < 2) { await p.locator('#controls.card > .btn:not(.primary)').nth(tagged + 1).click(); tagged++; } else { tagged = 0; await p.click('#controls .btn.primary'); } }
       else await p.locator('#controls.card > .btn').first().click(); }
     else if (await vis('#controls .btn.primary')) await p.click('#controls .btn.primary');
