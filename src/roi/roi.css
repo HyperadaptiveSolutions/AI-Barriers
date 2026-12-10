@@ -226,3 +226,6 @@ button { cursor: pointer; }
 .cmp2 th, .cmp2 td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
 .cmp2 thead th { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .cmp2 td[data-s="held"] { color: #B4235F; font-weight: 700; } .cmp2 td[data-s="clear"] { color: #1F7A4D; font-weight: 700; }
+/* Melissa, Dec 10: the barrier name on "Three weeks later" was too big, worse with several */
+.big span { font-size: clamp(2.1rem, 1.5rem + 2.4vw, 3.4rem); line-height: 1.02; }
+.big.many span { font-size: clamp(1.6rem, 1.25rem + 1.4vw, 2.4rem); line-height: 1.1; }
