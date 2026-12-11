@@ -38,9 +38,11 @@ async function answer({ sort, credit = { working: [] }, read, text = LONG }) {
 }
 const boxes = async p => p.$$eval('#controls > .btn.chk', bs => bs.filter(b => !b.hidden).map(b => ({ name: b.querySelector('span').firstChild.textContent.trim(), small: b.querySelector('small').innerText.trim(), on: b.getAttribute('aria-checked') === 'true' })));
 
-test('RS1 the written read is the headline, their key words quoted under it, the whole answer one tap away', async () => {
+test('RS1 no credit: the written read heads the confirm screen, Melissa\'s line under it, their key words quoted, the whole answer one tap away', async () => {
   const { p } = await answer({ sort: { result: 'barriers', barriers: ['connectivity'] }, read: READ });
   assert.equal((await p.locator('#say').innerText()).trim(), LINE);
+  assert.match(await p.locator('main').innerText(), /Here's where it can still catch\./);
+  assert.equal(await p.locator('#controls > .btn.chk:visible').count(), 1, 'no extra beat: the boxes are on this screen');
   const q = p.locator('blockquote.said p');
   assert.equal((await q.innerText()).trim(), '“' + GIST + '” …');
   await q.click();
@@ -49,16 +51,17 @@ test('RS1 the written read is the headline, their key words quoted under it, the
 });
 test('RS2 each proposed barrier shows the exact words behind it; one without words shows its meaning', async () => {
   const { p } = await answer({ sort: { result: 'barriers', barriers: ['connectivity', 'process'] }, read: READ });
-  await p.click('#controls .btn.primary'); await p.waitForTimeout(400);
   assert.deepEqual(await boxes(p), [
     { name: 'Connectivity', small: '“the data lives in like six systems”', on: true },
     { name: 'Process reinvention', small: 'Whether the work itself gets redesigned.', on: true }]);
   await p.close();
 });
-test('RS3 working and stuck: "Partway" still wins over their words on the box', async () => {
+test('RS3 with credit: the written read heads the credit beat, shown once; "Partway" still wins over their words on the box', async () => {
   const { p } = await answer({ sort: { result: 'barriers', barriers: ['connectivity'] }, credit: { working: ['connectivity'] }, read: READ });
+  assert.equal((await p.locator('#say').innerText()).trim(), LINE);
   assert.match(await p.locator('.win').innerText(), /Connectivity: started/);
   await p.click('#controls .btn.primary'); await p.waitForTimeout(400);
+  assert.equal((await p.locator('#say').innerText()).trim(), "Here's where it can still catch.");
   assert.match((await boxes(p))[0].small, /^Partway:/);
   await p.close();
 });
@@ -70,7 +73,6 @@ test('RS4 an answer with nothing in it gets a follow-up, not "Handled"; the seco
   await p.fill('#field', 'We bought licenses and nobody uses it'); await p.press('#field', 'Enter'); await p.waitForTimeout(700);
   assert.equal(sent.sort.at(-1).answer, 'Badly. We bought licenses and nobody uses it');
   assert.equal((await p.locator('#say').innerText()).trim(), 'Licenses went out and use never followed.');
-  await p.click('#controls .btn.primary'); await p.waitForTimeout(400);
   assert.deepEqual(await boxes(p), [{ name: 'Literacy', small: '“nobody uses it”', on: true }]);
   await p.close();
 });
@@ -89,7 +91,6 @@ test('RS6 a failed read never shows an error: their own words, as before', async
 });
 test('RS7 "Three weeks later" echoes their key words, and the map keeps the whole answer', async () => {
   const { p } = await answer({ sort: { result: 'barriers', barriers: ['connectivity'] }, read: READ });
-  await p.click('#controls .btn.primary'); await p.waitForTimeout(400);
   await p.click('#controls > .btn.primary'); await p.waitForTimeout(500);
   assert.match(await p.locator('main').innerText(), new RegExp('You said: ' + GIST.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.deepEqual(await p.evaluate(() => window.__roi.G().stalls.map(s => s.said)), [LONG]);

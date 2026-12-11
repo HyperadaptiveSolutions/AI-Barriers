@@ -635,13 +635,15 @@ const quoteOf = said => {
 async function credit(t, said, stuck = []) {
   const w = await alive(creditVia(t, said)); CREDIT_NOW = w;
   const line = READ_NOW && READ_NOW.reflection;
-  if (!w.length && !line) return;
+  /* No credit: no extra beat. The read goes on the confirm screen instead (Dec 11). */
+  if (!w.length) return false;
   caption(t.name, line || said, [], "", true); $("say").classList.add("hero"); $("say").classList.remove("long");
   put(line ? quoteOf(said) : null, w.length ? el("div", { class: "win" }, el("p", { class: "h" }, el("i", { "aria-hidden": "true", text: "\u2713" }), "What's working"),
     ...w.map(h => el("div", {}, el("b", { text: BAR[h] + (stuck.includes(h) ? ": started" : "") }), el("p", { text: WIN[h] })))) : null);
   speak((line || said) + (w.length ? " What's working. " + w.map(h => BAR[h] + (stuck.includes(h) ? ", started. " : ". ") + WIN[h]).join(" ") : ""));
   await next("What's still in the way?");
   put();
+  return !!line;
 }
 async function classify(t, said) {
   caption(t.name, "…", [], "", true);
@@ -664,7 +666,7 @@ async function classify(t, said) {
     if (r.result === "ask" || (r.result === "barriers" && !r.barriers.length && READ_NOW && READ_NOW.substance === false)) r = { result: "fallback" };
   }
   put(); CREDIT_NOW = [];
-  await credit(t, said, r.result === "barriers" ? r.barriers : []);
+  const lineShown = await credit(t, said, r.result === "barriers" ? r.barriers : []);
   const c = $("controls");
   if (r.result === "fallback") {
     const on = new Set();
@@ -679,9 +681,12 @@ async function classify(t, said) {
   }
   const on = new Set(r.barriers), read = on.size > 0;
   /* Their words are the hero; the proposed barriers show first, the rest one tap away (Melissa, Dec 10). */
-  caption(t.name, read ? "Here's where it can still catch." : "Which of these does that run into?", [], "", true);
+  const ask = read ? "Here's where it can still catch." : "Which of these does that run into?";
+  const line = !lineShown && READ_NOW && READ_NOW.reflection;
+  /* The written read, when the credit beat didn't already show it: headline, with Melissa's line under it (Dec 11). */
+  caption(t.name, line || ask, [], line ? ask : "", true);
   $("say").classList.add("mid"); $("say").classList.remove("long"); put(quoteOf(said));
-  speak((read ? "Here's where it can still catch. " : "Which of these does that run into? ") + "You said: " + shortOf(said));
+  speak((line ? line + " " : "") + ask + " You said: " + shortOf(said));
   return user(new Promise(res => {
     c.className = "controls card";
     const boxes = BKEYS.map(b => { const bt = el("button", { class: "btn chk", type: "button", role: "checkbox", "aria-checked": String(on.has(b)), hidden: read && !on.has(b), onclick: () => { if (on.has(b)) on.delete(b); else on.add(b); bt.setAttribute("aria-checked", String(on.has(b))); } }, el("i", { "aria-hidden": "true" }), el("span", {}, BAR[b], el("small", { text: CREDIT_NOW.includes(b) && on.has(b) ? PART[b] : on.has(b) && READ_NOW && READ_NOW.phrases[b] ? "\u201C" + READ_NOW.phrases[b] + "\u201D" : MEANS[b] }))); return bt; });

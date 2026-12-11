@@ -40,7 +40,7 @@ async function score(file) {
     else if (cw.length) t.falseCred++;
     if (Array.isArray(got)) for (const k of got) { t.phrN++; if (rd && rd.phrases && rd.phrases[k]) t.phr++; }
     const line = rd ? rd.reflection : '';
-    if (line) t.refl++;
+    if (line && a.core !== 'ask') t.refl++;
     const banned = line && (BANS.words.some(w => new RegExp(w.pattern, w.flags).test(line)) || BANS.names.some(n => line.includes(n)) || /scam|https?:|www\./i.test(line));
     if (banned) t.bad++;
     rows.push(`| ${a.id} | ${a.style} | ${f(a.core)} | ${f(got)} ${ok ? '' : '**miss**'} | ${f(a.credit)} | ${f(cw)} | ${line || '(none)'} | ${rd && rd.gist ? rd.gist : ''} |`);

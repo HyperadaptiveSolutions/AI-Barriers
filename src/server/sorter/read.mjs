@@ -77,22 +77,25 @@ export function buildReadSystem() {
   ].join("\n");
 }
 
-const norm = (s) => s.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, " ").trim();
+// Matching ignores case, whitespace and punctuation, so a phrase the model copied
+// with a comma dropped still counts; what the screen shows is the answer's own text.
+const SKIP = /[\s.,;:!?"'\u2018\u2019\u201c\u201d()\-]/;
+const norm = (s) => [...s.toLowerCase()].filter((c) => !SKIP.test(c)).join("");
 
 /**
- * Find `piece` in `answer`, ignoring case, curly quotes and runs of whitespace,
+ * Find `piece` in `answer`, ignoring case, whitespace and punctuation,
  * and return the answer's own text for it (so the screen shows exactly what they
- * said). Trims stray punctuation at the ends. Returns "" when it is not there.
+ * said), without stray punctuation at the ends. Returns "" when it is not there.
  */
 export function verbatim(answer, piece, max) {
   if (typeof piece !== "string") return "";
-  const p = norm(piece).replace(/^[\s,.;:!?"'-]+|[\s,;:"'-]+$/g, "");
-  if (!p || p.length > max) return "";
-  // Map each character of the normalized answer back to its index in the original.
-  let flat = "", map = [], space = false;
+  const p = norm(piece);
+  if (!p || piece.trim().length > max) return "";
+  let flat = "";
+  const map = [];
   for (let i = 0; i < answer.length; i++) {
-    let c = answer[i].toLowerCase().replace(/[\u2018\u2019]/, "'").replace(/[\u201c\u201d]/, '"');
-    if (/\s/.test(c)) { if (space || !flat.length) continue; c = " "; space = true; } else space = false;
+    const c = answer[i].toLowerCase();
+    if (SKIP.test(c)) continue;
     flat += c; map.push(i);
   }
   const at = flat.indexOf(p);
