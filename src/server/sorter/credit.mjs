@@ -36,8 +36,9 @@ export function buildCreditSystem() {
     "- governance: someone owns decisions about AI use, with clear or fast approvals or guardrails.",
     "- connectivity: AI is connected to real company systems or data.",
     "- process: the work itself was redesigned, not just sped up.",
+    "- Results count as concrete (Dec 11): a business measure that moved and that they can see in their numbers credits process when AI changed how that work runs; a win or playbook being rolled out to other teams or regions credits coordination; every AI project tied to a business case and tracked, or a goal with a named owner, credits governance; a goal everyone can repeat, or one that teams built together, credits coordination.",
     "- A problem in the same answer does not cancel the credit. Credit what works even if they also name what doesn't.",
-    "- Never credit the thing the answer describes as the obstacle. Review of every request, a central team everything waits on, a committee, a queue or a single owner who slows things down is not governance working. Tools handed out with no skill building is not literacy working.",
+    "- Never credit the thing the answer describes as the obstacle. Review of every request, a central team everything waits on, a committee, a queue or a single owner who slows things down is not governance working. Tools handed out with no skill building is not literacy working. Champions or leads doing it on top of their day job, with no time given, are not literacy working. A council that only reviews vendor pitches is not governance working.",
     "- Most answers earn nothing, or one area. Two is uncommon. Never credit an area just because the answer could be read that way.",
     '- Reply with JSON only: {"working": [...]}.'
   ].join("\n");

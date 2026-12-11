@@ -234,6 +234,8 @@ button { cursor: pointer; }
 blockquote.said { margin: 0; padding-left: 16px; border-left: 3px solid rgba(255,255,255,.45); }
 blockquote.said .k, .win .h { display: block; font-size: .8rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--lav); margin: 0 0 6px; }
 blockquote.said p { margin: 0; font-size: 1.15rem; line-height: 1.5; color: #EDE8FB; }
+blockquote.said p.more { cursor: pointer; }
+blockquote.said p.more:hover, blockquote.said p.more:focus-visible { text-decoration: underline; text-decoration-color: rgba(255,255,255,.45); }
 .win { background: rgba(55,191,246,.14); border: 1px solid rgba(55,191,246,.55); border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
 .win .h { display: flex; gap: 10px; align-items: center; color: #8ADAFB; margin: 0; }
 .win .h i { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--cyan); color: var(--cyan-ink); font-style: normal; font-size: .85rem; }

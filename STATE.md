@@ -2,6 +2,15 @@
 
 Read this at the start of every session. Update it before you finish.
 
+## December 11, 2026: spoken answers read as well as canned ones (branch claude/project-thread-xxlngg, PR open, NOT merged)
+- Melissa held launch: canned picks read well, spoken answers feel weak. Diagnosis on 32 messy answers through production: barriers 27/32 right, but nothing after the quote used their words, wins went uncredited (2/7), and "Badly." slipped through as nothing in the way.
+- Melissa chose "Add written reflections too" (Dec 11): R4 exception and R3 note in CLAUDE.md.
+- POST /api/read (src/server/sorter/read.mjs): substance flag, verbatim gist, verbatim phrase per barrier (server drops anything not in their answer), model-written reflection checked against content-bans.json + no dashes/links/questions, 220 chars. Retry once, then the empty read and the old screen. Rate bucket "read". Sorter prompt untouched (golden cannot move).
+- Screen: reflection is the headline of the credit beat (shown even with no credit), short quote under it (tap for the whole answer); proposed boxes show their words in quotes (Partway still wins); no barriers + no substance asks SAY_MORE (DRAFT copy), twice gives the three typical answers; "Three weeks later" echoes the gist; G.stalls keeps the whole answer.
+- Credit prompt: measured results, spreading playbooks, owned/tracked goals now count; champions with no time and a vendor-pitch council do not.
+- Tests: rules RD1 to RD9 (read.test.js), RS1 to RS7 (read-screen.test.js), written with the code, not before it. Existing sorter-screen, credit, sorter, lint and bundle tests unchanged and passing.
+- tests/freeform/: tuned.json (32, fixes tuned on these) and fresh.json (20, written before any fix ran). Labels are Claude's. CI prints the scorecard on previews only (non-blocking).
+
 ## December 10, 2026: demo link (branch claude/demo-link, PR open, NOT merged)
 - Melissa asked for one link she can use again and again to demo the run, map email included (Dec 10).
 - invites.demo: a demo code is reusable, never expires, works in production, skips the $75, issues no invites, never counts toward the first 25 (issueCodes drops first25/pay_exempt when demo is ticked). Retire one from the admin Codes tab (POST /api/admin/demo): it stops working and shows as used.
