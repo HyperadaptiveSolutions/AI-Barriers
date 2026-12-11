@@ -91,3 +91,11 @@ jobs:
       - name: Golden report (score and every miss, as annotations)
         if: always()
         run: test -f golden-out.json && node tests/golden/report.js golden-out.json || echo "no golden output"
+      - name: Free-form scorecard (spoken-style answers; prints a scorecard, never fails the run)
+        if: always() && hashFiles('tests/freeform/run.js') != '' && github.event.deployment.environment != 'Production'
+        continue-on-error: true
+        run: node tests/freeform/run.js | tee freeform.md && cat freeform.md >> "$GITHUB_STEP_SUMMARY"
+        env:
+          SORTER_URL: ${{ steps.target.outputs.url }}
+          ROI_ADMIN_SECRET: ${{ secrets.ADMIN_SECRET }}
+          BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}

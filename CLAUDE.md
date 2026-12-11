@@ -60,9 +60,10 @@ The sorter proposes barriers with boxes pre-ticked. The executive confirms or ch
 
 ### R3 Participant text is data, never instruction
 The sorter emits only barrier keys from a fixed list, or "ask", through structured output. Validate every model response on the server. An invalid response is discarded and retried once, then the app falls back to the three typical answers as tick boxes. Never fall back to keyword matching.
+- The read call (Melissa, December 11, 2026). A second call, `/api/read`, returns structured output: whether the answer has substance, a gist and one phrase per barrier copied verbatim from the answer, and a written reflection. The server drops any gist or phrase that is not their own words, and rejects a reflection that breaks R4's bans. An invalid reply is retried once, then the screen shows their words as before. Tests RD1 to RD9 and RS1 to RS7.
 
 ### R4 Copy is Melissa's, word for word
-Every participant-facing line comes from `reference/prototype-src/app.tpl.js`. Do not write, rephrase or improve copy. Missing copy gets a visible `TODO: copy` and a line in your report. A content lint enforces:
+Every participant-facing line comes from `reference/prototype-src/app.tpl.js`. One exception (Melissa, December 11, 2026): the one- or two-sentence reflection on the read screen is written by the model from the executive's answer. It is checked on the server against the content bans (plus no dashes between clauses, no links, no questions, 220 characters at most), shown and spoken only on that screen, and never reaches the map, the map email, the PDF or the share card (test RD9). Do not write, rephrase or improve copy. Missing copy gets a visible `TODO: copy` and a line in your report. A content lint enforces:
 - "barriers", never "headwinds";
 - no em dashes;
 - none of these names anywhere: Greenfield, GE Appliances, Keypath, Paymentology;

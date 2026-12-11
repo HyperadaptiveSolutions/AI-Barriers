@@ -601,33 +601,72 @@ function creditVia(t, said) {
   })());
   return CREDITED.get(ck);
 }
-const quoteOf = said => el("blockquote", { class: "said" }, el("span", { class: "k", text: "You said" }), el("p", { text: said }));
+/* My read (Melissa, Dec 11): a spoken or typed answer gets a short verbatim quote, the exact words behind each
+   proposed barrier, and one model-written line saying it back (R4 exception: that line shows here and nowhere else).
+   Any failure is the empty read, and the screen shows their words as before. */
+let READ_NOW = null;
+const READS = new Map();
+function readVia(t, said) {
+  const ck = t.id + "\n" + said;
+  if (!READS.has(ck)) READS.set(ck, (async () => {
+    try {
+      const res = await fetch("/api/read", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ topic: t.id, answer: said.slice(0, 900) }) });
+      if (!res.ok) return null;
+      const d = await res.json();
+      if (!d || typeof d !== "object") return null;
+      const phrases = {};
+      if (d.phrases && typeof d.phrases === "object") BKEYS.forEach(k => { if (typeof d.phrases[k] === "string" && d.phrases[k]) phrases[k] = d.phrases[k]; });
+      return { substance: d.substance !== false, gist: typeof d.gist === "string" ? d.gist : "", reflection: typeof d.reflection === "string" ? d.reflection : "", phrases };
+    } catch (e) { return null; }
+  })());
+  return READS.get(ck);
+}
+/* DRAFT copy, awaiting Melissa's OK (R4): the follow-up when an answer says nothing about the company. */
+const SAY_MORE = "Tell me a little more. What's actually happening with it?";
+const shortOf = said => (READ_NOW && READ_NOW.gist) || said;
+const quoteOf = said => {
+  const g = READ_NOW && READ_NOW.gist && READ_NOW.gist !== said ? READ_NOW.gist : "";
+  const p = el("p", { text: g ? "\u201C" + g + "\u201D \u2026" : said });
+  if (g) { p.classList.add("more"); p.tabIndex = 0; p.setAttribute("role", "button"); p.setAttribute("aria-expanded", "false");
+    const open = () => { p.textContent = said; p.classList.remove("more"); p.removeAttribute("role"); p.removeAttribute("tabindex"); p.removeAttribute("aria-expanded"); };
+    p.addEventListener("click", open, { once: true }); p.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } }); }
+  return el("blockquote", { class: "said" }, el("span", { class: "k", text: "You said" }), p);
+};
 async function credit(t, said, stuck = []) {
   const w = await alive(creditVia(t, said)); CREDIT_NOW = w;
-  if (!w.length) return;
-  caption(t.name, said, [], "", true); $("say").classList.add("hero"); $("say").classList.remove("long");
-  put(el("div", { class: "win" }, el("p", { class: "h" }, el("i", { "aria-hidden": "true", text: "\u2713" }), "What's working"),
-    ...w.map(h => el("div", {}, el("b", { text: BAR[h] + (stuck.includes(h) ? ": started" : "") }), el("p", { text: WIN[h] })))));
-  speak(said + " What's working. " + w.map(h => BAR[h] + (stuck.includes(h) ? ", started. " : ". ") + WIN[h]).join(" "));
+  const line = READ_NOW && READ_NOW.reflection;
+  /* No credit: no extra beat. The read goes on the confirm screen instead (Dec 11). */
+  if (!w.length) return false;
+  caption(t.name, line || said, [], "", true); $("say").classList.add("hero"); $("say").classList.remove("long");
+  put(line ? quoteOf(said) : null, w.length ? el("div", { class: "win" }, el("p", { class: "h" }, el("i", { "aria-hidden": "true", text: "\u2713" }), "What's working"),
+    ...w.map(h => el("div", {}, el("b", { text: BAR[h] + (stuck.includes(h) ? ": started" : "") }), el("p", { text: WIN[h] })))) : null);
+  speak((line || said) + (w.length ? " What's working. " + w.map(h => BAR[h] + (stuck.includes(h) ? ", started. " : ". ") + WIN[h]).join(" ") : ""));
   await next("What's still in the way?");
   put();
+  return !!line;
 }
 async function classify(t, said) {
   caption(t.name, "…", [], "", true);
-  creditVia(t, said);
+  creditVia(t, said); readVia(t, said);
   let r = await sortVia(t, said);
+  READ_NOW = await alive(readVia(t, said));
+  /* Nothing about the company in it ("Badly."): ask for more instead of moving on (Dec 11). */
+  const blank = r.result === "barriers" && !r.barriers.length && READ_NOW && READ_NOW.substance === false;
+  if (blank) r = { result: "ask" };
   if (r.result === "ask") {
-    caption(t.name, FOLLOW_UP, [], "You said: " + said);
+    caption(t.name, blank ? SAY_MORE : FOLLOW_UP, [], "You said: " + said);
     const more = await topicAsk(t);
     if (more.kind === "picks") return uniq(more.picks.flatMap(i => t.opts[i][1]));
     if (more.kind !== "typed") return [];
     said = said + " " + more.text;
     caption(t.name, "…", [], "", true);
+    creditVia(t, said); readVia(t, said);
     r = await sortVia(t, said);
-    if (r.result === "ask") r = { result: "fallback" };
+    READ_NOW = await alive(readVia(t, said));
+    if (r.result === "ask" || (r.result === "barriers" && !r.barriers.length && READ_NOW && READ_NOW.substance === false)) r = { result: "fallback" };
   }
   put(); CREDIT_NOW = [];
-  await credit(t, said, r.result === "barriers" ? r.barriers : []);
+  const lineShown = await credit(t, said, r.result === "barriers" ? r.barriers : []);
   const c = $("controls");
   if (r.result === "fallback") {
     const on = new Set();
@@ -642,12 +681,15 @@ async function classify(t, said) {
   }
   const on = new Set(r.barriers), read = on.size > 0;
   /* Their words are the hero; the proposed barriers show first, the rest one tap away (Melissa, Dec 10). */
-  caption(t.name, read ? "Here's where it can still catch." : "Which of these does that run into?", [], "", true);
+  const ask = read ? "Here's where it can still catch." : "Which of these does that run into?";
+  const line = !lineShown && READ_NOW && READ_NOW.reflection;
+  /* The written read, when the credit beat didn't already show it: headline, with Melissa's line under it (Dec 11). */
+  caption(t.name, line || ask, [], line ? ask : "", true);
   $("say").classList.add("mid"); $("say").classList.remove("long"); put(quoteOf(said));
-  speak((read ? "Here's where it can still catch. " : "Which of these does that run into? ") + "You said: " + said);
+  speak((line ? line + " " : "") + ask + " You said: " + shortOf(said));
   return user(new Promise(res => {
     c.className = "controls card";
-    const boxes = BKEYS.map(b => { const bt = el("button", { class: "btn chk", type: "button", role: "checkbox", "aria-checked": String(on.has(b)), hidden: read && !on.has(b), onclick: () => { if (on.has(b)) on.delete(b); else on.add(b); bt.setAttribute("aria-checked", String(on.has(b))); } }, el("i", { "aria-hidden": "true" }), el("span", {}, BAR[b], el("small", { text: CREDIT_NOW.includes(b) && on.has(b) ? PART[b] : MEANS[b] }))); return bt; });
+    const boxes = BKEYS.map(b => { const bt = el("button", { class: "btn chk", type: "button", role: "checkbox", "aria-checked": String(on.has(b)), hidden: read && !on.has(b), onclick: () => { if (on.has(b)) on.delete(b); else on.add(b); bt.setAttribute("aria-checked", String(on.has(b))); } }, el("i", { "aria-hidden": "true" }), el("span", {}, BAR[b], el("small", { text: CREDIT_NOW.includes(b) && on.has(b) ? PART[b] : on.has(b) && READ_NOW && READ_NOW.phrases[b] ? "\u201C" + READ_NOW.phrases[b] + "\u201D" : MEANS[b] }))); return bt; });
     const more = read ? el("button", { class: "addmore", type: "button", text: "Something else in the way?", onclick: () => { boxes.forEach(b => { b.hidden = false; }); more.remove(); } }) : null;
     c.replaceChildren(el("p", { class: "lbl", text: read ? "Change it if I'm off." : "Tick all that fit." }), ...boxes, more,
       el("button", { class: "btn primary", type: "button", text: "That's it", onclick: () => { c.replaceChildren(); c.className = "controls"; put(); res(BKEYS.filter(b => on.has(b))); } }));
@@ -682,9 +724,9 @@ async function topics(from = 0) {
       G.open.push(t.q); caption(t.name, "Then that's the first thing to find out.", [], "It goes on your map as an open question."); await next(nextLbl); continue;
     }
     if (r.kind === "picks") { hws = r.picks.flatMap(i => t.opts[i][1]); said = r.picks.map(i => t.opts[i][0]).join(" "); kind = "t"; by = t.opts[r.picks[0]][2]; }
-    else if (r.kind === "typed") { if (t.id === "strategy") G.star = said; hws = await classify(t, said); }
+    else if (r.kind === "typed") { if (t.id === "strategy") G.star = said; READ_NOW = null; hws = await classify(t, said); }
     hws = BKEYS.filter(h => hws.includes(h));
-    const echo = r.kind === "ok" ? "" : kind === "t" ? "You picked: " + said : "You said: " + said;
+    const echo = r.kind === "ok" ? "" : kind === "t" ? "You picked: " + said : "You said: " + (r.kind === "typed" ? shortOf(said) : said);
     if (!hws.length) { caption(t.name, "Then this one isn't where your return is stuck.", [{ t: "Handled", c: "g" }], echo); await next(nextLbl); continue; }
     hws.forEach(hw => G.stalls.push({ what: t.what, hw, said, kind, q: t.q })); tick(DAYS - 20); setWeb();
     caption("Three weeks later · " + t.name + " ran into", hws.length > 1 ? "That's " + hws.length + " barriers from one answer." : "One barrier this time.", [], echo, false, [joinNames(hws.map((h, i) => i ? BAR[h].toLowerCase() : BAR[h]))], hws.length > 1 ? "many" : "");
